@@ -133,7 +133,7 @@ namespace DiscordRPC.IO
                 int bytesRead;
                 while ((bytesRead = stream.Read(buffer, 0, Min(buffer.Length, readsRemaining))) > 0)
                 {
-                    readsRemaining -= chunkSize;
+                    readsRemaining -= (uint)bytesRead;
                     mem.Write(buffer, 0, bytesRead);
                 }
 
