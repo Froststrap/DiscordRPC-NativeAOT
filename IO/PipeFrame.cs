@@ -101,8 +101,7 @@ namespace DiscordRPC.IO
         /// <returns></returns>
         public T GetObject<T>()
         {
-            string json = GetMessage();
-            return (T)JsonSerializer.Deserialize(json, typeof(T), DiscordJsonContext.Default);
+            return (T)JsonSerializer.Deserialize(Data.AsSpan(), typeof(T), DiscordJsonContext.Default);
         }
 
         /// <summary>
