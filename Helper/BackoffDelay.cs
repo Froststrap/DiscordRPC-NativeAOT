@@ -1,11 +1,7 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 
 namespace DiscordRPC.Helper
 {
-
     internal class BackoffDelay
     {
         /// <summary>
@@ -30,21 +26,13 @@ namespace DiscordRPC.Helper
         public int Fails { get { return _fails; } }
         private int _fails;
 
-        /// <summary>
-        /// The random generator
-        /// </summary>
-        public Random Random { get; set; }
-
-        private BackoffDelay() { }
-        public BackoffDelay(int min, int max) : this(min, max, new Random()) { }
-        public BackoffDelay(int min, int max, Random random)
+        public BackoffDelay(int min, int max)
         {
-            this.Minimum = min;
-            this.Maximum = max;
+            Minimum = min;
+            Maximum = max;
 
-            this._current = min;
-            this._fails = 0;
-            this.Random = random;
+            _current = min;
+            _fails = 0;
         }
 
         /// <summary>
@@ -63,7 +51,6 @@ namespace DiscordRPC.Helper
 
             double diff = (Maximum - Minimum) / 100f;
             _current = (int)Math.Floor(diff * _fails) + Minimum;
-
 
             return Math.Min(Math.Max(_current, Minimum), Maximum);
         }
