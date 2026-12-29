@@ -191,15 +191,12 @@ namespace DiscordRPC.IO
         {
             //Get all the bytes
             byte[] op = BitConverter.GetBytes((uint)Opcode);
-            byte[] len = BitConverter.GetBytes(Length);
+            byte[] buff = new byte[8 + Data.Length];
+            
+            BitConverter.TryWriteBytes(buff.AsSpan(0, 4), (uint)Opcode);
+            BitConverter.TryWriteBytes(buff.AsSpan(4, 4), Length);
+            Data.CopyTo(buff, 8);
 
-            //Copy it all into a buffer
-            byte[] buff = new byte[op.Length + len.Length + Data.Length];
-            op.CopyTo(buff, 0);
-            len.CopyTo(buff, op.Length);
-            Data.CopyTo(buff, op.Length + len.Length);
-
-            //Write it to the stream
             stream.Write(buff, 0, buff.Length);
         }
 
