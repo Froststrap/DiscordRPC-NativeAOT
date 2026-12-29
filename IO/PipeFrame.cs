@@ -80,8 +80,7 @@ namespace DiscordRPC.IO
         /// <param name="obj"></param>
         public void SetObject(object obj)
         {
-            string json = JsonSerializer.Serialize(obj, obj.GetType(), DiscordJsonContext.Default);
-            SetMessage(json);
+            Data = JsonSerializer.SerializeToUtf8Bytes(obj, obj.GetType(), DiscordJsonContext.Default);
         }
 
         /// <summary>
