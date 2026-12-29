@@ -58,7 +58,6 @@ namespace DiscordRPC.IO
         /// </summary>
         public ManagedNamedPipeClient()
         {
-            _buffer = new byte[PipeFrame.MAX_SIZE];
             Logger = new NullLogger();
             _stream = null;
         }
