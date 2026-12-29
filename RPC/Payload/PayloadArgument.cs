@@ -32,8 +32,7 @@ namespace DiscordRPC.RPC.Payload
         /// <param name="obj"></param>
         public void SetObject(object obj)
         {
-            string json = JsonSerializer.Serialize(obj, obj.GetType(), DiscordJsonContext.Default);
-            Arguments = JsonDocument.Parse(json).RootElement.Clone();
+            Arguments = JsonSerializer.SerializeToElement(obj, obj.GetType(), DiscordJsonContext.Default);
         }
 
         /// <summary>
