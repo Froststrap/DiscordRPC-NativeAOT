@@ -46,10 +46,6 @@ namespace DiscordRPC.Registry
             {
                 return new WindowsUriScheme(logger).Register(info);
             }
-            else if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Linux))
-            {
-                return new UnixUriScheme(logger).Register(info);
-            }
             else if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX))
             {
                 return new MacUriScheme(logger).Register(info);
@@ -67,9 +63,6 @@ namespace DiscordRPC.Registry
                 case PlatformID.Win32NT:
                 case PlatformID.WinCE:
                     return new WindowsUriScheme(logger).Register(info);
-
-                case PlatformID.Unix:
-                    return new UnixUriScheme(logger).Register(info);
 
                 case PlatformID.MacOSX:
                     return new MacUriScheme(logger).Register(info);
