@@ -187,8 +187,6 @@ namespace DiscordRPC.IO
         /// <param name="stream"></param>
         public void WriteStream(Stream stream)
         {
-            //Get all the bytes
-            byte[] op = BitConverter.GetBytes((uint)Opcode);
             byte[] buff = new byte[8 + Data.Length];
             
             BitConverter.TryWriteBytes(buff.AsSpan(0, 4), (uint)Opcode);
