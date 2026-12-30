@@ -114,12 +114,12 @@ namespace DiscordRPC.IO
                     // Native AOT 适配：使用带超时的同步连接，避免无限阻塞
                     try
                     {
-                        _stream.Connect(100); // 5秒超时
+                        _stream.Connect(100);
                         Logger.Trace("Connect() returned, checking connection status...");
                     }
                     catch (TimeoutException)
                     {
-                        Logger.Error("Connection to '{0}' timed out after 5 seconds", pipename);
+                        Logger.Error("Connection to '{0}' timed out", pipename);
                         Close();
                         return false;
                     }
