@@ -119,7 +119,7 @@ namespace DiscordRPC.IO
                     }
                     catch (TimeoutException)
                     {
-                        Logger.Error("Connection to '{0}' timed out", pipename);
+                        Logger.Trace("Connection to '{0}' timed out", pipename);
                         Close();
                         return false;
                     }
@@ -361,7 +361,7 @@ namespace DiscordRPC.IO
         public void Close()
         {
             //If we are already closed, just exit
-            if (_isClosed)
+            if (_isClosed && _stream == null)
             {
                 Logger.Warning("Tried to close a already closed pipe.");
                 return;
@@ -379,7 +379,6 @@ namespace DiscordRPC.IO
                         {
                             //Stream isn't null, so flush it and then dispose of it.\
                             // We are doing a catch here because it may throw an error during this process and we dont care if it fails.
-                            _stream.Flush();
                             _stream.Dispose();
                         }
                         catch (Exception)
