@@ -407,7 +407,7 @@ namespace DiscordRPC.RPC
                                 #endregion
                             }
 
-                            if (!aborting && namedPipe.IsConnected)
+                            if (mainloop && !aborting && namedPipe.IsConnected)
                             {
                                 //Process the entire command queue we have left
                                 ProcessCommandQueue();
@@ -441,12 +441,8 @@ namespace DiscordRPC.RPC
                 finally
                 {
                     //Disconnect from the pipe because something bad has happened. An exception has been thrown or the main read loop has terminated.
-                    if (namedPipe.IsConnected)
-                    {
-                        //Terminate the pipe
-                        Logger.Trace("Closing the named pipe.");
-                        namedPipe.Close();
-                    }
+                    
+                    namedPipe?.Close();
 
                     //Update our state
                     bool wasConnected = State == RpcState.Connected;
