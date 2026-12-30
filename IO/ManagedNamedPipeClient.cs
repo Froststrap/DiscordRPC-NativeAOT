@@ -114,7 +114,7 @@ namespace DiscordRPC.IO
                     // Native AOT 适配：使用带超时的同步连接，避免无限阻塞
                     try
                     {
-                        _stream.Connect(5000); // 5秒超时
+                        _stream.Connect(100); // 5秒超时
                         Logger.Trace("Connect() returned, checking connection status...");
                     }
                     catch (TimeoutException)
