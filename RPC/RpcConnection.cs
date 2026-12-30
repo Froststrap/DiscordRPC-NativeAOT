@@ -291,6 +291,8 @@ namespace DiscordRPC.RPC
             //Keep Alive Loop
             while (!aborting && !shutdown)
             {
+                bool closeReceived = false;
+
                 try
                 {
                     //Wrap everything up in a try get
@@ -341,6 +343,7 @@ namespace DiscordRPC.RPC
 
                                         ClosePayload close = frame.GetObject<ClosePayload>();
                                         Logger.Warning("We have been told to terminate by discord: ({0}) {1}", close.Code, close.Reason);
+                                        closeReceived = true;
                                         EnqueueMessage(new CloseMessage() { Code = close.Code, Reason = close.Reason });
                                         mainloop = false;
                                         break;
@@ -424,17 +427,6 @@ namespace DiscordRPC.RPC
                         Logger.Error("Failed to connect for some reason.");
                         EnqueueMessage(new ConnectionFailedMessage() { FailedPipe = targetPipe });
                     }
-
-                    //If we are not aborting, we have to wait a bit before trying to connect again
-                    if (!aborting && !shutdown)
-                    {
-                        //We have disconnected for some reason, either a failed pipe or a bad reading,
-                        // so we are going to wait a bit before doing it again
-                        int sleep = delay.NextDelay();
-
-                        Logger.Trace("Waiting {0}ms before attempting to connect again", sleep);
-                        Thread.Sleep(sleep);
-                    }
                 }
                 //catch(InvalidPipeException e)
                 //{
@@ -457,7 +449,22 @@ namespace DiscordRPC.RPC
                     }
 
                     //Update our state
+                    bool wasConnected = State == RpcState.Connected;
                     SetConnectionState(RpcState.Disconnected);
+
+                    if (wasConnected && !closeReceived && !aborting && !shutdown)
+                        EnqueueMessage(new CloseMessage("Pipe disconnected."));
+                }
+
+                //If we are not aborting, we have to wait a bit before trying to connect again
+                if (!aborting && !shutdown)
+                {
+                    //We have disconnected for some reason, either a failed pipe or a bad reading,
+                    // so we are going to wait a bit before doing it again
+                    int sleep = delay.NextDelay();
+
+                    Logger.Trace("Waiting {0}ms before attempting to connect again", sleep);
+                    Thread.Sleep(sleep);
                 }
             }
 

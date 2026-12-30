@@ -114,12 +114,12 @@ namespace DiscordRPC.IO
                     // Native AOT 适配：使用带超时的同步连接，避免无限阻塞
                     try
                     {
-                        _stream.Connect(5000); // 5秒超时
+                        _stream.Connect(100);
                         Logger.Trace("Connect() returned, checking connection status...");
                     }
                     catch (TimeoutException)
                     {
-                        Logger.Error("Connection to '{0}' timed out after 5 seconds", pipename);
+                        Logger.Trace("Connection to '{0}' timed out", pipename);
                         Close();
                         return false;
                     }
@@ -361,7 +361,7 @@ namespace DiscordRPC.IO
         public void Close()
         {
             //If we are already closed, just exit
-            if (_isClosed)
+            if (_isClosed && _stream == null)
             {
                 Logger.Warning("Tried to close a already closed pipe.");
                 return;
@@ -379,7 +379,6 @@ namespace DiscordRPC.IO
                         {
                             //Stream isn't null, so flush it and then dispose of it.\
                             // We are doing a catch here because it may throw an error during this process and we dont care if it fails.
-                            _stream.Flush();
                             _stream.Dispose();
                         }
                         catch (Exception)
