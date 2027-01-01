@@ -225,7 +225,7 @@ namespace DiscordRPC
             //Store the properties
             ApplicationID = applicationID.Trim();
             TargetPipe = pipe;
-            ProcessID = System.Diagnostics.Process.GetCurrentProcess().Id;
+            ProcessID = Environment.ProcessId;
             HasRegisteredUriScheme = false;
             AutoEvents = autoEvents;
             SkipIdenticalPresence = true;
@@ -264,7 +264,7 @@ namespace DiscordRPC
             if (AutoEvents)
             {
                 Logger.Error("Cannot Invoke client when AutomaticallyInvokeEvents has been set.");
-                return new IMessage[0];
+                return Array.Empty<IMessage>(); name
                 //throw new InvalidOperationException("Cannot Invoke client when AutomaticallyInvokeEvents has been set.");
             }
 
