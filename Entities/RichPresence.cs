@@ -251,6 +251,7 @@ namespace DiscordRPC
                 Details != other.Details ||
                 Name != other.Name ||
                 DetailsUrl != other.DetailsUrl ||
+                StatusDisplay != other.StatusDisplay ||
                 Type != other.Type)
                 return false;
 
