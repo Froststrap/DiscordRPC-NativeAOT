@@ -164,12 +164,12 @@ namespace DiscordRPC.RPC
         {
             Logger.Trace("Enqueue Command: {0}", command.GetType().FullName);
 
-            //We cannot add anything else if we are aborting or shutting down.
-            if (aborting || shutdown) return;
-
             //Enqueue the set presence argument
             lock (l_rtqueue)
             {
+                //We cannot add anything else if we are aborting or shutting down.
+                if (aborting || shutdown) return;
+
                 //If we are too big drop the last element
                 if (_rtqueue.Count == _maxRtQueueSize)
                 {
@@ -192,6 +192,8 @@ namespace DiscordRPC.RPC
         {
             lock (l_rtqueue)
             {
+                if (aborting || shutdown) return;
+
                 ICommand[] commands = _rtqueue.ToArray();
                 _rtqueue.Clear();
 
@@ -857,16 +859,17 @@ namespace DiscordRPC.RPC
         /// </summary>
         public void Shutdown()
         {
-            //Enable the flag
             Logger.Trace("Initiated shutdown procedure");
-            shutdown = true;
 
-            //Clear the commands and enqueue the close
+            //Clear the commands and enqueue the close before notifying the connection thread
             lock (l_rtqueue)
             {
+                if (aborting || shutdown) return;
+
                 _rtqueue.Clear();
                 if (CLEAR_ON_SHUTDOWN) _rtqueue.Enqueue(new PresenceCommand() { PID = processID, Presence = null });
                 _rtqueue.Enqueue(new CloseCommand());
+                shutdown = true;
             }
 
             //Trigger the event
