@@ -28,7 +28,7 @@ namespace DiscordRPC.RPC
         /// </summary>
         public static readonly int POLL_RATE = 1000;
         private const int HandshakeTimeout = 5000;
-        private const int WorkerShutdownTimeout = 16000;
+        private const int WorkerShutdownTimeout = 2000;
         private const int ForcedShutdownWait = 1000;
 
         /// <summary>
