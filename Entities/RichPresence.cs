@@ -216,7 +216,7 @@ namespace DiscordRPC
                 return false;
 
             //Make sure its not empty
-            result = s.GetNullOrString();
+            result = s.Length == 0 ? null : s;
             return true;
         }
 

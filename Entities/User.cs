@@ -374,10 +374,7 @@ namespace DiscordRPC
             if (string.IsNullOrEmpty(Avatar))
             {
                 if (format != AvatarFormat.PNG)
-                    throw new BadImageFormatException(
-                        "The user has no avatar and the requested format " +
-                        format.ToString() +
-                        " is not supported. (Only supports PNG).");
+                    throw new BadImageFormatException("The user has no avatar and the requested format " + format.ToString() + " is not supported. (Only supports PNG).");
 
                 int index = (int)((ID >> 22) % 6);
 
@@ -393,7 +390,7 @@ namespace DiscordRPC
                 endpoint = $"/avatars/{ID}/{Avatar}";
             }
 
-            return $"https://{CdnEndpoint}{endpoint}{GetAvatarExtension(format)}?size={(int)size}&animated=true";
+            return string.Format("https://{0}{1}{2}?size={3}&animated=true", CdnEndpoint, endpoint, GetAvatarExtension(format), (int)size);
         }
 
         /// <summary>

@@ -14,25 +14,12 @@ namespace DiscordRPC.Helper
         /// </summary>
         public int Minimum { get; private set; }
 
-        /// <summary>
-        /// The current time of the backoff
-        /// </summary>
-        public int Current { get { return _current; } }
-        private int _current;
-
-        /// <summary>
-        /// The current number of failures
-        /// </summary>
-        public int Fails { get { return _fails; } }
         private int _fails;
 
         public BackoffDelay(int min, int max)
         {
             Minimum = min;
             Maximum = max;
-
-            _current = min;
-            _fails = 0;
         }
 
         /// <summary>
@@ -41,7 +28,6 @@ namespace DiscordRPC.Helper
         public void Reset()
         {
             _fails = 0;
-            _current = Minimum;
         }
 
         public int NextDelay()
@@ -50,9 +36,9 @@ namespace DiscordRPC.Helper
             _fails++;
 
             double diff = (Maximum - Minimum) / 100f;
-            _current = (int)Math.Floor(diff * _fails) + Minimum;
+            int current = (int)Math.Floor(diff * _fails) + Minimum;
 
-            return Math.Min(Math.Max(_current, Minimum), Maximum);
+            return Math.Min(Math.Max(current, Minimum), Maximum);
         }
     }
 }
