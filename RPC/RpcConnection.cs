@@ -103,6 +103,7 @@ namespace DiscordRPC.RPC
         private Thread thread;                          //The current thread
         private INamedPipeClient namedPipe;
         private bool _disposed;
+        private bool _resourcesDisposed;
 
         private int targetPipe;                             //The pipe to target. Leave as -1 for any available pipe.
 
@@ -904,13 +905,15 @@ namespace DiscordRPC.RPC
             }
             finally
             {
+                bool disposeResources;
                 lock (l_states)
                 {
                     thread = null;
-
-                    if (_disposed)
-                        DisposeResources();
+                    disposeResources = _disposed;
                 }
+
+                if (disposeResources)
+                    DisposeResources();
             }
         }
 
@@ -986,18 +989,21 @@ namespace DiscordRPC.RPC
         /// </summary>
         public void Dispose()
         {
+            bool disposeResources;
+
             lock (l_states)
             {
                 if (_disposed)
                     return;
 
                 _disposed = true;
-
-                if (thread == null)
-                    DisposeResources();
-                else
-                    Close();
+                disposeResources = thread == null;
             }
+
+            if (disposeResources)
+                DisposeResources();
+            else
+                Close();
         }
 
         private void SignalQueue()
@@ -1010,17 +1016,31 @@ namespace DiscordRPC.RPC
 
         private void DisposeResources()
         {
-            if (namedPipe is ManagedNamedPipeClient managed)
+            INamedPipeClient pipe;
+            AutoResetEvent updatedEvent;
+
+            lock (l_states)
+            {
+                if (_resourcesDisposed)
+                    return;
+
+                _resourcesDisposed = true;
+                pipe = namedPipe;
+                namedPipe = null;
+                updatedEvent = queueUpdatedEvent;
+                queueUpdatedEvent = null;
+            }
+
+            if (pipe is ManagedNamedPipeClient managed)
                 managed.Updated = null;
 
             try
             {
-                namedPipe?.Dispose();
+                pipe?.Dispose();
             }
             finally
             {
-                queueUpdatedEvent?.Dispose();
-                queueUpdatedEvent = null;
+                updatedEvent?.Dispose();
             }
         }
         #endregion
