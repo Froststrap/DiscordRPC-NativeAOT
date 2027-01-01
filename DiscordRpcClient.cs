@@ -122,7 +122,7 @@ namespace DiscordRPC
             }
         }
         private bool _shutdownOnly = true;
-        private object _sync = new object();
+        private readonly object _sync = new();
         private RichPresence _requestedPresence; //What was last asked for, as CurrentPresence is overwritten by Discord's response
 
         #region Events
@@ -729,11 +729,17 @@ namespace DiscordRPC
         /// <returns></returns>
         public bool RegisterUriScheme(string steamAppID = null, string executable = null)
         {
+            if (executable == null)
+            {
+                using var process = System.Diagnostics.Process.GetCurrentProcess();
+                executable = process.MainModule.FileName;
+            }
+
             var info = new SchemeInfo()
             {
                 ApplicationID = ApplicationID,
                 SteamAppID = steamAppID,
-                ExecutablePath = executable ?? System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName
+                ExecutablePath = executable
             };
 
             return HasRegisteredUriScheme = UriScheme.Register(info, _logger);

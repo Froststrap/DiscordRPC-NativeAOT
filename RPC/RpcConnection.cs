@@ -136,7 +136,7 @@ namespace DiscordRPC.RPC
             _rtqueue = new Queue<ICommand>();
 
             _maxRxQueueSize = maxRxQueueSize;
-            _rxqueue = new Queue<IMessage>((int)_maxRxQueueSize + 1);
+            _rxqueue = new Queue<IMessage>();
 
             nonce = 0;
         }
