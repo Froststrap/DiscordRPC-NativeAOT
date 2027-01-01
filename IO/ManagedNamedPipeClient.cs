@@ -15,9 +15,10 @@ namespace DiscordRPC.IO
     {
         private const int MaxFrameSize = 1024 * 1024;
         private const int WindowsConnectTimeout = 100;
+        private const int WriteTimeout = 5000;
 
         private readonly ConcurrentQueue<PipeFrame> _frames = new ConcurrentQueue<PipeFrame>();
-        private readonly object _writeLock = new object();
+        private readonly SemaphoreSlim _writeLock = new SemaphoreSlim(1, 1);
         private readonly object _streamLock = new();
 
         private Stream _stream;
@@ -105,20 +106,39 @@ namespace DiscordRPC.IO
             if (frame.Data == null)
                 frame.Data = Array.Empty<byte>();
 
+            using CancellationTokenSource timeout = new CancellationTokenSource(WriteTimeout);
+            bool writeLockTaken = false;
+
             try
             {
-                lock (_writeLock)
-                {
-                    frame.WriteStream(stream);
-                    stream.Flush();
-                }
+                _writeLock.Wait(timeout.Token);
+                writeLockTaken = true;
+
+                byte[] buffer = new byte[8 + frame.Data.Length];
+                BitConverter.TryWriteBytes(buffer.AsSpan(0, 4), (uint)frame.Opcode);
+                BitConverter.TryWriteBytes(buffer.AsSpan(4, 4), frame.Length);
+                frame.Data.CopyTo(buffer, 8);
+
+                stream.WriteAsync(buffer.AsMemory(), timeout.Token).GetAwaiter().GetResult();
+                stream.FlushAsync(timeout.Token).GetAwaiter().GetResult();
 
                 return true;
+            }
+            catch (OperationCanceledException)
+            {
+                Logger.Error("Timed out writing frame; closing the pipe");
+                CloseStream(stream);
+                return false;
             }
             catch (Exception ex)
             {
                 Logger.Error("Failed to write frame: {0}", ex.Message);
                 return false;
+            }
+            finally
+            {
+                if (writeLockTaken)
+                    _writeLock.Release();
             }
         }
 
@@ -130,8 +150,7 @@ namespace DiscordRPC.IO
             if (stream == null)
                 return;
 
-            try { stream.Dispose(); }
-            catch (Exception) { }
+            DisposeStream(stream);
         }
 
         /// <inheritdoc/>
@@ -160,6 +179,18 @@ namespace DiscordRPC.IO
             };
 
             reader.Start();
+        }
+
+        private void CloseStream(Stream stream)
+        {
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _stream, null, stream), stream))
+                DisposeStream(stream);
+        }
+
+        private static void DisposeStream(Stream stream)
+        {
+            try { stream.Dispose(); }
+            catch (Exception) { }
         }
 
         private void ReadLoop(Stream stream)
@@ -211,8 +242,7 @@ namespace DiscordRPC.IO
                     Interlocked.CompareExchange(ref _stream, null, stream),
                     stream))
                 {
-                    try { stream.Dispose(); }
-                    catch (Exception) { }
+                    DisposeStream(stream);
 
                     Updated?.Invoke();
                 }
