@@ -26,7 +26,7 @@ namespace DiscordRPC.IO
         /// <summary>
         /// The length of the frame data
         /// </summary>
-        public uint Length { get { return (uint)Data.Length; } }
+        public uint Length => (uint)(Data?.Length ?? 0);
 
         /// <summary>
         /// The data in the frame
@@ -201,7 +201,6 @@ namespace DiscordRPC.IO
         public bool Equals(PipeFrame other)
         {
             return Opcode == other.Opcode &&
-                    Length == other.Length &&
                     Data == other.Data;
         }
     }

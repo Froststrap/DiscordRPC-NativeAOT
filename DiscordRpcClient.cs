@@ -230,6 +230,7 @@ namespace DiscordRPC
             ProcessID = Environment.ProcessId;
             HasRegisteredUriScheme = false;
             AutoEvents = autoEvents;
+            MaxQueueSize = autoEvents ? 0 : 128;
             SkipIdenticalPresence = true;
 
             //Prepare the logger
