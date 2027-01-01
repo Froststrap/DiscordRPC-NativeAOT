@@ -66,7 +66,7 @@ namespace DiscordRPC
 
             set
             {
-                if (value.Length != 2)
+                if (value == null || value.Length != 2)
                 {
                     Size = 0;
                     Max = 0;

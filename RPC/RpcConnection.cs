@@ -217,8 +217,7 @@ namespace DiscordRPC.RPC
             //Invoke the message
             try
             {
-                if (OnRpcMessage != null)
-                    OnRpcMessage.Invoke(this, message);
+                OnRpcMessage?.Invoke(this, message);
             }
             catch (Exception e)
             {
@@ -549,10 +548,16 @@ namespace DiscordRPC.RPC
             {
                 if (response.Command == Command.Dispatch && response.Event.HasValue && response.Event.Value == ServerEvent.Ready)
                 {
-                    Logger.Info("Connection established with the RPC");
-
                     //Prepare the object
                     ReadyMessage ready = response.GetObject<ReadyMessage>();
+
+                    if (ready?.User == null || ready.Configuration == null)
+                    {
+                        Logger.Warning("Invalid READY payload received.");
+                        return;
+                    }
+
+                    Logger.Info("Connection established with the RPC");
                     ready.User.SetConfiguration(ready.Configuration);
 
                     //Enqueue the message

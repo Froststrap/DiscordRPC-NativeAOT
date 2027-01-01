@@ -58,8 +58,10 @@ namespace DiscordRPC
             get { return _logger; }
             set
             {
-                this._logger = value;
-                if (connection != null) connection.Logger = value;
+                _logger = value ?? new NullLogger();
+
+                if (connection != null)
+                    connection.Logger = _logger;
             }
         }
         private ILogger _logger;
@@ -245,8 +247,7 @@ namespace DiscordRPC
             {
                 try
                 {
-                    if (OnRpcMessage != null)
-                        OnRpcMessage.Invoke(this, msg);
+                    OnRpcMessage?.Invoke(this, msg);
                 }
                 finally
                 {
@@ -320,8 +321,7 @@ namespace DiscordRPC
                         }
                     }
 
-                    if (OnPresenceUpdate != null)
-                        OnPresenceUpdate.Invoke(this, message as PresenceMessage);
+                    OnPresenceUpdate?.Invoke(this, message as PresenceMessage);
 
                     break;
 
@@ -340,19 +340,16 @@ namespace DiscordRPC
                         SynchronizeState();
                     }
 
-                    if (OnReady != null)
-                        OnReady.Invoke(this, message as ReadyMessage);
+                    OnReady?.Invoke(this, message as ReadyMessage);
 
                     break;
 
                 case MessageType.Close:
-                    if (OnClose != null)
-                        OnClose.Invoke(this, message as CloseMessage);
+                    OnClose?.Invoke(this, message as CloseMessage);
                     break;
 
                 case MessageType.Error:
-                    if (OnError != null)
-                        OnError.Invoke(this, message as ErrorMessage);
+                    OnError?.Invoke(this, message as ErrorMessage);
                     break;
 
                 //Update the request's CDN for the avatar helpers
@@ -363,8 +360,7 @@ namespace DiscordRPC
                         var jrm = message as JoinRequestMessage;
                         if (jrm != null) jrm.User.SetConfiguration(Configuration);
                     }
-                    if (OnJoinRequested != null)
-                        OnJoinRequested.Invoke(this, message as JoinRequestMessage);
+                    OnJoinRequested?.Invoke(this, message as JoinRequestMessage);
                     break;
 
                 case MessageType.Subscribe:
@@ -374,8 +370,7 @@ namespace DiscordRPC
                         Subscription |= sub.Event;
                     }
 
-                    if (OnSubscribe != null)
-                        OnSubscribe.Invoke(this, message as SubscribeMessage);
+                    OnSubscribe?.Invoke(this, message as SubscribeMessage);
 
                     break;
 
@@ -386,29 +381,24 @@ namespace DiscordRPC
                         Subscription &= ~unsub.Event;
                     }
 
-                    if (OnUnsubscribe != null)
-                        OnUnsubscribe.Invoke(this, message as UnsubscribeMessage);
+                    OnUnsubscribe?.Invoke(this, message as UnsubscribeMessage);
 
                     break;
 
                 case MessageType.Join:
-                    if (OnJoin != null)
-                        OnJoin.Invoke(this, message as JoinMessage);
+                    OnJoin?.Invoke(this, message as JoinMessage);
                     break;
 
                 case MessageType.Spectate:
-                    if (OnSpectate != null)
-                        OnSpectate.Invoke(this, message as SpectateMessage);
+                    OnSpectate?.Invoke(this, message as SpectateMessage);
                     break;
 
                 case MessageType.ConnectionEstablished:
-                    if (OnConnectionEstablished != null)
-                        OnConnectionEstablished.Invoke(this, message as ConnectionEstablishedMessage);
+                    OnConnectionEstablished?.Invoke(this, message as ConnectionEstablishedMessage);
                     break;
 
                 case MessageType.ConnectionFailed:
-                    if (OnConnectionFailed != null)
-                        OnConnectionFailed.Invoke(this, message as ConnectionFailedMessage);
+                    OnConnectionFailed?.Invoke(this, message as ConnectionFailedMessage);
                     break;
 
                 //We got a message we dont know what to do with.
@@ -750,14 +740,22 @@ namespace DiscordRPC
         /// <para>Requires the UriScheme to be registered.</para>
         /// </summary>
         /// <param name="type">The event type to subscribe to</param>
-        public void Subscribe(EventType type) { SetSubscription(Subscription | type); }
+        public void Subscribe(EventType type)
+        {
+            lock (_sync)
+                SetSubscription(Subscription | type);
+        }
 
         /// <summary>
         /// Unsubscribe from the event sent by discord. Used for Join feature.
         /// <para>Requires the UriScheme to be registered.</para>
         /// </summary>
         /// <param name="type">The event type to unsubscribe from</param>
-        public void Unsubscribe(EventType type) { SetSubscription(Subscription & ~type); }
+        public void Unsubscribe(EventType type)
+        {
+            lock (_sync)
+                SetSubscription(Subscription & ~type);
+        }
 
         /// <summary>
         /// Sets the subscription to the events sent from Discord.
