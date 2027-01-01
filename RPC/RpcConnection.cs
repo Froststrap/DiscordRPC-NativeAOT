@@ -503,7 +503,17 @@ namespace DiscordRPC.RPC
                     int sleep = delay.NextDelay();
 
                     Logger.Trace("Waiting {0}ms before attempting to connect again", sleep);
-                    Thread.Sleep(sleep);
+                    long deadline = Environment.TickCount64 + sleep;
+
+                    while (!aborting && !shutdown)
+                    {
+                        long remaining = deadline - Environment.TickCount64;
+
+                        if (remaining <= 0)
+                            break;
+
+                        queueUpdatedEvent.WaitOne((int)remaining);
+                    }
                 }
             }
 
