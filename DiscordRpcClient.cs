@@ -490,11 +490,13 @@ namespace DiscordRPC
             {
                 //Only send if we are not skipping
                 bool identical = presence == null ? CurrentPresence == null : presence.Matches(CurrentPresence);
-                if (!SkipIdenticalPresence || !identical)
-                    connection.EnqueueCommand(new PresenceCommand() { PID = this.ProcessID, Presence = presence?.Clone() });
+                var snapshot = presence?.Clone();
 
-                CurrentPresence = presence?.Clone();
-                _requestedPresence = presence?.Clone();
+                if (!SkipIdenticalPresence || !identical)
+                    connection.EnqueueCommand(new PresenceCommand() { PID = this.ProcessID, Presence = snapshot });
+
+                CurrentPresence = snapshot?.Clone();
+                _requestedPresence = snapshot;
             }
         }
 
