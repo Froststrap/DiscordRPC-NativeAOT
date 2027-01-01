@@ -328,7 +328,12 @@ namespace DiscordRPC.RPC
 
                     //Connect to a new pipe
                     Logger.Trace("Connecting to the pipe through the {0}", namedPipe.GetType().FullName);
-                    if (namedPipe.Connect(targetPipe))
+                    bool connected = namedPipe.Connect(targetPipe);
+
+                    if (aborting || shutdown)
+                        break;
+
+                    if (connected)
                     {
                         #region Connected
                         //We connected to a pipe! Reset the delay
@@ -339,6 +344,9 @@ namespace DiscordRPC.RPC
 #pragma warning restore CS0618
 
                         //Attempt to establish a handshake
+                        if (aborting || shutdown)
+                            break;
+
                         EstablishHandshake();
                         if (State != RpcState.Connecting)
                             throw new InvalidOperationException("Handshake failed.");
@@ -363,10 +371,10 @@ namespace DiscordRPC.RPC
                             }
 
                             //Checked before reading, so the frames received just before a disconnect (such as the close reason) still get processed
-                            bool connected = namedPipe.IsConnected;
+                            bool pipeConnected = namedPipe.IsConnected;
                             bool hasFrame = namedPipe.ReadFrame(out frame);
 
-                            if (!connected && !hasFrame)
+                            if (!pipeConnected && !hasFrame)
                                 break;
 
                             //Iterate over every frame we have queued up, processing its contents
