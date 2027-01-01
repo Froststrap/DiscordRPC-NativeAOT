@@ -152,7 +152,8 @@ namespace DiscordRPC.RPC
         /// <param name="command">The command to enqueue</param>
         internal void EnqueueCommand(ICommand command)
         {
-            Logger.Trace("Enqueue Command: {0}", command.GetType().FullName);
+            if (Logger.Level <= LogLevel.Trace)
+                Logger.Trace("Enqueue Command: {0}", command.GetType().FullName);
 
             //Enqueue the set presence argument
             lock (l_rtqueue)
@@ -381,7 +382,8 @@ namespace DiscordRPC.RPC
                             if (hasFrame)
                             {
                                 #region Read Payload
-                                Logger.Trace("Read Payload: {0}", frame.Opcode);
+                                if (Logger.Level <= LogLevel.Trace)
+                                    Logger.Trace("Read Payload: {0}", frame.Opcode);
 
                                 //Do some basic processing on the frame
                                 switch (frame.Opcode)
@@ -534,7 +536,8 @@ namespace DiscordRPC.RPC
         /// <param name="response">The response received by the server.</param>
         private void ProcessFrame(EventPayload response)
         {
-            Logger.Info("Handling Response. Cmd: {0}, Event: {1}", response.Command, response.Event);
+            if (Logger.Level <= LogLevel.Info)
+                Logger.Info("Handling Response. Cmd: {0}, Event: {1}", response.Command, response.Event);
 
             //Check if it is an error
             if (response.Event.HasValue && response.Event.Value == ServerEvent.Error)
