@@ -194,11 +194,12 @@ namespace DiscordRPC.RPC
             {
                 if (aborting || shutdown) return;
 
-                ICommand[] commands = _rtqueue.ToArray();
-                _rtqueue.Clear();
+                int count = _rtqueue.Count;
 
-                foreach (ICommand command in commands)
+                for (int i = 0; i < count; i++)
                 {
+                    ICommand command = _rtqueue.Dequeue();
+
                     if (command is not PresenceCommand && command is not SubscribeCommand)
                         _rtqueue.Enqueue(command);
                 }
