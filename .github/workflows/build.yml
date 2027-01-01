@@ -55,17 +55,44 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            echo "Release ${GITHUB_REF_NAME} already exists."
-          else
-            previous=$(git describe --tags --match "v*" --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists."
+            exit 0
+          fi
 
-            if [ -n "$previous" ]; then
-              notes=$(git log "$previous..${GITHUB_REF_NAME}" --pretty=format:"- %s")
-              notes+=$'\n\n'"**Full Changelog**: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${previous}...${GITHUB_REF_NAME}"
-            else
-              notes=$(git log "${GITHUB_REF_NAME}" --pretty=format:"- %s")
+          previous=$(git describe --tags --match "v*" --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          range="${previous:+$previous..}${GITHUB_REF_NAME}"
+
+          declare -A sections
+
+          while IFS= read -r subject; do
+            case "$subject" in
+              feat:*|feat\(*\):*) section="New Features" ;;
+              fix:*|fix\(*\):*) section="Bug Fixes" ;;
+              perf:*|perf\(*\):*) section="Performance Improvements" ;;
+              docs:*|docs\(*\):*) section="Documentation" ;;
+              chore:*|chore\(*\):*|refactor:*|refactor\(*\):*|ci:*|ci\(*\):*|build:*|build\(*\):*|test:*|test\(*\):*)
+                section="Maintenance" ;;
+              *) section="Other Changes" ;;
+            esac
+
+            if [ "$section" != "Other Changes" ]; then
+              subject="${subject#*: }"
             fi
 
-            gh release create "${GITHUB_REF_NAME}" --draft --notes "$notes"
+            sections["$section"]+="- $subject"$'\n'
+          done < <(git log "$range" --format=%s)
+
+          notes=""
+
+          for section in "New Features" "Bug Fixes" "Performance Improvements" "Documentation" "Maintenance" "Other Changes"; do
+            if [ -n "${sections[$section]:-}" ]; then
+              notes+="## $section"$'\n\n'"${sections[$section]}"$'\n'
+            fi
+          done
+
+          if [ -n "$previous" ]; then
+            notes+="**Full Changelog**: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${previous}...${GITHUB_REF_NAME}"
           fi
+
+          gh release create "$GITHUB_REF_NAME" --draft --notes "$notes"
