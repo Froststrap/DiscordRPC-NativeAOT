@@ -16,7 +16,7 @@ namespace DiscordRPC.Helper
         /// <returns>Null if the string is empty, otherwise the string</returns>
         public static string GetNullOrString(this string str)
         {
-            return str.Length == 0 || string.IsNullOrEmpty(str.Trim()) ? null : str;
+            return string.IsNullOrWhiteSpace(str) ? null : str;
         }
 
         /// <summary>
