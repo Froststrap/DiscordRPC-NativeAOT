@@ -682,7 +682,22 @@ namespace DiscordRPC.RPC
                 }
 
                 //Prepare the payload
-                IPayload payload = item.PreparePayload(GetNextNonce());
+                IPayload payload;
+
+                try
+                {
+                    payload = item.PreparePayload(GetNextNonce());
+                }
+                catch (Exception e) when (e is InvalidOperationException
+                    or NotSupportedException or JsonException)
+                {
+                    Logger.Error("Dropping a {0} command that could not be prepared: {1}",
+                        item.GetType().Name, e.Message);
+
+                    DequeueCommand(item);
+                    continue;
+                }
+
                 Logger.Trace("Attempting to send payload: {0}", payload.Command);
 
                 //Prepare the frame
