@@ -27,6 +27,7 @@ namespace DiscordRPC.RPC
         /// The rate of poll to the discord pipe.
         /// </summary>
         public static readonly int POLL_RATE = 1000;
+        private const int HandshakeTimeout = 5000;
 
         /// <summary>
         /// Should we send a null presence on the fairwells?
@@ -101,6 +102,7 @@ namespace DiscordRPC.RPC
 
         private Thread thread;                          //The current thread
         private INamedPipeClient namedPipe;
+        private bool _disposed;
 
         private int targetPipe;                             //The pipe to target. Leave as -1 for any available pipe.
 
@@ -132,7 +134,7 @@ namespace DiscordRPC.RPC
             this.targetPipe = targetPipe;
             this.namedPipe = client;
             if (client is ManagedNamedPipeClient managed)
-                managed.Updated = () => queueUpdatedEvent.Set();
+                managed.Updated = SignalQueue;
             this.ShutdownOnly = true;
 
             //Assign a default logger
@@ -182,7 +184,7 @@ namespace DiscordRPC.RPC
             }
 
             //Wake the connection up so the command is sent now, rather than at the next poll
-            queueUpdatedEvent.Set();
+            SignalQueue();
         }
 
         /// <summary>
@@ -351,6 +353,11 @@ namespace DiscordRPC.RPC
 
                         //Attempt to establish a handshake
                         EstablishHandshake();
+                        if (State != RpcState.Connecting)
+                            throw new InvalidOperationException("Handshake failed.");
+
+                        long handshakeDeadline =
+                            Environment.TickCount64 + HandshakeTimeout;
                         Logger.Trace("Connection Established. Starting reading loop...");
 
                         //Continuously iterate, waiting for the frame
@@ -360,6 +367,13 @@ namespace DiscordRPC.RPC
                         while (mainloop && !aborting && !shutdown)
                         {
                             #region Read Loop
+
+                            if (State == RpcState.Connecting &&
+                                Environment.TickCount64 >= handshakeDeadline)
+                            {
+                                Logger.Warning("Discord handshake timed out.");
+                                break;
+                            }
 
                             //Checked before reading, so the frames received just before a disconnect (such as the close reason) still get processed
                             bool connected = namedPipe.IsConnected;
@@ -518,11 +532,8 @@ namespace DiscordRPC.RPC
                 }
             }
 
-            //We have disconnected, so dispose of the thread and the pipe.
+            //We have disconnected, so dispose of the thread.
             Logger.Trace("Left Main Loop");
-            if (namedPipe != null)
-                namedPipe.Dispose();
-
             Logger.Info("Thread Terminated, no longer performing RPC connection.");
         }
 
@@ -555,8 +566,6 @@ namespace DiscordRPC.RPC
                 if (response.Command == Command.Dispatch && response.Event.HasValue && response.Event.Value == ServerEvent.Ready)
                 {
                     Logger.Info("Connection established with the RPC");
-                    SetConnectionState(RpcState.Connected);
-                    delay.Reset();
 
                     //Prepare the object
                     ReadyMessage ready = response.GetObject<ReadyMessage>();
@@ -567,6 +576,8 @@ namespace DiscordRPC.RPC
                     }
 
                     //Enqueue the message
+                    SetConnectionState(RpcState.Connected);
+                    delay.Reset();
                     EnqueueMessage(ready);
                     return;
                 }
@@ -835,35 +846,63 @@ namespace DiscordRPC.RPC
         /// <returns></returns>
         public bool AttemptConnection()
         {
-            Logger.Info("Attempting a new connection");
+            Thread previous;
 
-            //The thread mustn't exist already
-            if (thread != null)
+            lock (l_states)
             {
-                Logger.Error("Cannot attempt a new connection as the previous connection thread is not null!");
-                return false;
+                if (_disposed)
+                    return false;
+
+                previous = thread;
+
+                if (previous != null && !shutdown && !aborting)
+                    return false;
             }
 
-            //We have to be in the disconnected state
-            if (State != RpcState.Disconnected)
+            if (previous != null)
             {
-                Logger.Warning("Cannot attempt a new connection as the previous connection hasn't changed state yet.");
-                return false;
+                if (previous == Thread.CurrentThread ||
+                    !previous.Join(2000))
+                    return false;
             }
 
-            if (aborting)
+            lock (l_states)
             {
-                Logger.Error("Cannot attempt a new connection while aborting!");
-                return false;
+                if (_disposed || thread != null ||
+                    _state != RpcState.Disconnected)
+                    return false;
+
+                aborting = false;
+                shutdown = false;
+                delay.Reset();
+
+                thread = new Thread(RunConnection)
+                {
+                    Name = "Discord IPC Thread",
+                    IsBackground = true
+                };
+
+                thread.Start();
+                return true;
             }
+        }
 
-            //Start the thread up
-            thread = new Thread(MainLoop);
-            thread.Name = "Discord IPC Thread";
-            thread.IsBackground = true;
-            thread.Start();
+        private void RunConnection()
+        {
+            try
+            {
+                MainLoop();
+            }
+            finally
+            {
+                lock (l_states)
+                {
+                    thread = null;
 
-            return true;
+                    if (_disposed)
+                        DisposeResources();
+                }
+            }
         }
 
         /// <summary>
@@ -899,7 +938,7 @@ namespace DiscordRPC.RPC
             }
 
             //Trigger the event
-            queueUpdatedEvent.Set();
+            SignalQueue();
         }
 
         /// <summary>
@@ -929,7 +968,7 @@ namespace DiscordRPC.RPC
             //Terminate
             Logger.Trace("Updating Abort State...");
             aborting = true;
-            queueUpdatedEvent.Set();
+            SignalQueue();
         }
 
 
@@ -938,8 +977,42 @@ namespace DiscordRPC.RPC
         /// </summary>
         public void Dispose()
         {
-            ShutdownOnly = false;
-            Close();
+            lock (l_states)
+            {
+                if (_disposed)
+                    return;
+
+                _disposed = true;
+
+                if (thread == null)
+                    DisposeResources();
+                else
+                    Close();
+            }
+        }
+
+        private void SignalQueue()
+        {
+            lock (l_states)
+            {
+                queueUpdatedEvent?.Set();
+            }
+        }
+
+        private void DisposeResources()
+        {
+            if (namedPipe is ManagedNamedPipeClient managed)
+                managed.Updated = null;
+
+            try
+            {
+                namedPipe?.Dispose();
+            }
+            finally
+            {
+                queueUpdatedEvent?.Dispose();
+                queueUpdatedEvent = null;
+            }
         }
         #endregion
 

@@ -19,6 +19,7 @@ namespace DiscordRPC.RPC.Commands
         /// The rich presence to be set. Can be null.
         /// </summary>
         [JsonPropertyName("activity")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
         public RichPresence Presence { get; set; }
 
         public IPayload PreparePayload(long nonce)

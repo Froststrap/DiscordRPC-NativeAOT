@@ -655,7 +655,7 @@ namespace DiscordRPC
                 {
                     var a = Buttons[i];
                     var b = other.Buttons[i];
-                    if (a.Label != b.Label || a.Url != b.Url)
+                    if (a?.Label != b?.Label || a?.Url != b?.Url)
                         return false;
                 }
             }

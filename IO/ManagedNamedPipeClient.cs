@@ -18,9 +18,9 @@ namespace DiscordRPC.IO
 
         private readonly ConcurrentQueue<PipeFrame> _frames = new ConcurrentQueue<PipeFrame>();
         private readonly object _writeLock = new object();
+        private readonly object _streamLock = new();
 
         private Stream _stream;
-        private volatile bool _closed = true;
         private volatile bool _disposed;
 
         /// <inheritdoc/>
@@ -36,7 +36,7 @@ namespace DiscordRPC.IO
         {
             get
             {
-                if (_closed || _disposed)
+                if (_disposed)
                     return false;
 
                 Stream stream = Volatile.Read(ref _stream);
@@ -96,7 +96,7 @@ namespace DiscordRPC.IO
 
             Stream stream = Volatile.Read(ref _stream);
 
-            if (_closed || stream == null)
+            if (stream == null)
             {
                 Logger.Error("Failed to write frame because the stream is closed");
                 return false;
@@ -125,8 +125,6 @@ namespace DiscordRPC.IO
         /// <inheritdoc/>
         public void Close()
         {
-            _closed = true;
-
             Stream stream = Interlocked.Exchange(ref _stream, null);
 
             if (stream == null)
@@ -148,11 +146,12 @@ namespace DiscordRPC.IO
 
         private void Start(Stream stream, int pipe)
         {
-            _frames.Clear();
-
-            _stream = stream;
-            ConnectedPipe = pipe;
-            _closed = false;
+            lock (_streamLock)
+            {
+                _frames.Clear();
+                ConnectedPipe = pipe;
+                Volatile.Write(ref _stream, stream);
+            }
 
             Thread reader = new Thread(() => ReadLoop(stream))
             {
@@ -169,7 +168,8 @@ namespace DiscordRPC.IO
 
             try
             {
-                while (!_closed && !_disposed)
+                while (!_disposed &&
+                       ReferenceEquals(Volatile.Read(ref _stream), stream))
                 {
                     stream.ReadExactly(header);
 
@@ -185,7 +185,19 @@ namespace DiscordRPC.IO
                     byte[] data = new byte[length];
                     stream.ReadExactly(data);
 
-                    _frames.Enqueue(new PipeFrame { Opcode = (Opcode)opcode, Data = data });
+                    lock (_streamLock)
+                    {
+                        if (!ReferenceEquals(
+                            Volatile.Read(ref _stream), stream))
+                            break;
+
+                        _frames.Enqueue(new PipeFrame
+                        {
+                            Opcode = (Opcode)opcode,
+                            Data = data
+                        });
+                    }
+
                     Updated?.Invoke();
                 }
             }
@@ -195,10 +207,13 @@ namespace DiscordRPC.IO
             }
             finally
             {
-                //Only close our own stream, we may have already been reconnected with a new one
-                if (ReferenceEquals(Volatile.Read(ref _stream), stream))
+                if (ReferenceEquals(
+                    Interlocked.CompareExchange(ref _stream, null, stream),
+                    stream))
                 {
-                    Close();
+                    try { stream.Dispose(); }
+                    catch (Exception) { }
+
                     Updated?.Invoke();
                 }
             }

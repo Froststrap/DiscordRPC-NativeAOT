@@ -856,7 +856,21 @@ namespace DiscordRPC
             if (connection == null)
                 throw new ObjectDisposedException("Connection", "Cannot initialize as the connection has been deinitialized");
 
-            return IsInitialized = connection.AttemptConnection();
+            IsInitialized = true;
+
+            try
+            {
+                if (connection.AttemptConnection())
+                    return true;
+
+                IsInitialized = false;
+                return false;
+            }
+            catch
+            {
+                IsInitialized = false;
+                throw;
+            }
         }
 
         /// <summary>
@@ -876,9 +890,13 @@ namespace DiscordRPC
         /// </summary>
         public void Dispose()
         {
-            if (IsDisposed) return;
-            if (IsInitialized) Deinitialize();
+            if (IsDisposed)
+                return;
+
             IsDisposed = true;
+            IsInitialized = false;
+
+            connection.Dispose();
         }
 
     }
