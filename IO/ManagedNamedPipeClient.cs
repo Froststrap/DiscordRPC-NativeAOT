@@ -133,7 +133,7 @@ namespace DiscordRPC.IO
                 BitConverter.TryWriteBytes(buffer.AsSpan(4, 4), frame.Length);
                 frame.Data.CopyTo(buffer, 8);
 
-                stream.WriteAsync(buffer.AsMemory(), timeout.Token).GetAwaiter().GetResult();
+                stream.WriteAsync(buffer.AsMemory(), timeout.Token).AsTask().GetAwaiter().GetResult();
                 stream.FlushAsync(timeout.Token).GetAwaiter().GetResult();
 
                 return true;
