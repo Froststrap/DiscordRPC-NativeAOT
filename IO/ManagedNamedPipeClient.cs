@@ -140,12 +140,13 @@ namespace DiscordRPC.IO
             }
             catch (OperationCanceledException)
             {
-                Logger.Error("Timed out writing frame; closing the pipe");
                 CloseStream(stream);
+                Logger.Error("Timed out writing frame; closing the pipe");
                 return false;
             }
             catch (Exception ex)
             {
+                CloseStream(stream);
                 Logger.Error("Failed to write frame: {0}", ex.Message);
                 return false;
             }
