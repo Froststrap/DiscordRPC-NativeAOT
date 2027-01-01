@@ -3,7 +3,6 @@ using DiscordRPC.IO;
 using DiscordRPC.RPC.Payload;
 using DiscordRPC.Message;
 using DiscordRPC.RPC.Commands;
-using System.Text.Json;
 
 namespace DiscordRPC.Helper
 {
@@ -38,11 +37,5 @@ namespace DiscordRPC.Helper
     [JsonSerializable(typeof(Button))]
     internal partial class DiscordJsonContext : JsonSerializerContext
     {
-        public new static JsonSerializerOptions Options => new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-            TypeInfoResolver = Default
-        };
     }
 }

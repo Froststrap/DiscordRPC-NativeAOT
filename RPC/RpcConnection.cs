@@ -925,7 +925,7 @@ namespace DiscordRPC.RPC
         /// <param name="state">The state to set it too.</param>
         private void SetConnectionState(RpcState state)
         {
-            Logger.Trace("Setting the connection state to {0}", state.ToString().ToSnakeCase().ToUpperInvariant());
+            Logger.Trace("Setting the connection state to {0}", state.ToString().ToUpperInvariant());
             lock (l_states)
             {
                 _state = state;
