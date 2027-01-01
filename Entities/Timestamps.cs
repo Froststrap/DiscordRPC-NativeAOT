@@ -131,6 +131,9 @@ namespace DiscordRPC
         public static ulong ToUnixMilliseconds(DateTime date)
         {
             var epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            if (date.Kind == DateTimeKind.Local)
+                date = date.ToUniversalTime();
+
             return Convert.ToUInt64((date - epoch).TotalMilliseconds);
         }
 
