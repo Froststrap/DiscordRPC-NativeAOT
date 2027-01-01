@@ -502,7 +502,7 @@ namespace DiscordRPC.RPC
                 finally
                 {
                     //Disconnect from the pipe because something bad has happened. An exception has been thrown or the main read loop has terminated.
-                    
+
                     namedPipe?.Close();
 
                     //Update our state
