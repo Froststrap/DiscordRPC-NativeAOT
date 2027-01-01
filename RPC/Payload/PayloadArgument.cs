@@ -16,8 +16,9 @@ namespace DiscordRPC.RPC.Payload
         /// <summary>
         /// The data the server sent too us
         /// </summary>
+        /// <remarks>Null when there are no arguments, so they're left out of the frame: a default <see cref="JsonElement"/> can't be serialized.</remarks>
         [JsonPropertyName("args")]
-        public JsonElement Arguments { get; set; }
+        public JsonElement? Arguments { get; set; }
 
         public ArgumentPayload() { }
         public ArgumentPayload(long nonce) : base(nonce) { }
@@ -42,7 +43,10 @@ namespace DiscordRPC.RPC.Payload
         /// <returns></returns>
         public T GetObject<T>()
         {
-            return Arguments.Deserialize(typeof(T), DiscordJsonContext.Default) is T value ? value : default;
+            if (Arguments is not { ValueKind: not (JsonValueKind.Undefined or JsonValueKind.Null) } args)
+                return default;
+
+            return args.Deserialize(typeof(T), DiscordJsonContext.Default) is T value ? value : default;
         }
 
         public override string ToString()

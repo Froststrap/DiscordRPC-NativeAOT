@@ -533,7 +533,7 @@ namespace DiscordRPC.RPC
 
                     //We were sent a Activity Update, better enqueue it
                     case Command.SetActivity:
-                        if (response.Data.ValueKind == JsonValueKind.Undefined || response.Data.ValueKind == JsonValueKind.Null)
+                        if (!response.HasData)
                         {
                             EnqueueMessage(new PresenceMessage());
                         }
@@ -675,8 +675,19 @@ namespace DiscordRPC.RPC
                     }
                     else
                     {
-                        //Prepare the frame
-                        frame.SetObject(Opcode.Frame, payload);
+                        //Prepare the frame. A payload that can't be serialized will never succeed, so drop it rather than
+                        // letting the exception drop the connection: the command would stay at the head of the queue and
+                        // every reconnect would fail on it again, blocking everything queued behind it forever.
+                        try
+                        {
+                            frame.SetObject(Opcode.Frame, payload);
+                        }
+                        catch (Exception e) when (e is InvalidOperationException or NotSupportedException or JsonException)
+                        {
+                            Logger.Error("Dropping a {0} command that could not be serialized: {1}", payload.Command, e.Message);
+                            lock (l_rtqueue) _rtqueue.Dequeue();
+                            continue;
+                        }
 
                         //Write it and if it wrote perfectly fine, we will dequeue it
                         Logger.Trace("Sending payload: {0}", payload.Command);
