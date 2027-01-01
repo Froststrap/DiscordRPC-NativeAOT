@@ -80,7 +80,7 @@ jobs:
               subject="${subject#*: }"
             fi
 
-            sections["$section"]+="- $subject"$'\n'
+            sections["$section"]+="- ${subject^}"$'\n'
           done < <(git log "$range" --format=%s)
 
           notes=""
