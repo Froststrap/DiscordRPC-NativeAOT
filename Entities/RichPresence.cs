@@ -541,11 +541,11 @@ namespace DiscordRPC
         {
             return new RichPresence
             {
-                State = this._state != null ? _state.Clone() as string : null,
-                Name = this._name != null ? _name.Clone() as string : null,
-                StateUrl = this._stateUrl != null ? _stateUrl.Clone() as string : null,
-                Details = this._details != null ? _details.Clone() as string : null,
-                DetailsUrl = this._detailsUrl != null ? _detailsUrl.Clone() as string : null,
+                State = this._state,
+                Name = this._name,
+                StateUrl = this._stateUrl,
+                Details = this._details,
+                DetailsUrl = this._detailsUrl,
                 Type = this.Type,
                 StatusDisplay = this.StatusDisplay,
                 Buttons = !HasButtons() ? null : Array.ConvertAll(Buttons, button =>
@@ -559,8 +559,8 @@ namespace DiscordRPC
                 Secrets = !HasSecrets() ? null : new Secrets
                 {
                     //MatchSecret = this.Secrets.MatchSecret?.Clone() as string,
-                    Join = this.Secrets.Join != null ? this.Secrets.Join.Clone() as string : null,
-                    SpectateSecret = this.Secrets.SpectateSecret != null ? this.Secrets.SpectateSecret.Clone() as string : null
+                    Join = this.Secrets.Join,
+                    SpectateSecret = this.Secrets.SpectateSecret
                 },
 #pragma warning restore CS0618 // Type or member is obsolete
 
@@ -572,12 +572,12 @@ namespace DiscordRPC
 
                 Assets = !HasAssets() ? null : new Assets
                 {
-                    LargeImageKey = this.Assets.LargeImageKey != null ? this.Assets.LargeImageKey.Clone() as string : null,
-                    LargeImageText = this.Assets.LargeImageText != null ? this.Assets.LargeImageText.Clone() as string : null,
-                    LargeImageUrl = this.Assets.LargeImageUrl != null ? this.Assets.LargeImageUrl.Clone() as string : null,
-                    SmallImageKey = this.Assets.SmallImageKey != null ? this.Assets.SmallImageKey.Clone() as string : null,
-                    SmallImageText = this.Assets.SmallImageText != null ? this.Assets.SmallImageText.Clone() as string : null,
-                    SmallImageUrl = this.Assets.SmallImageUrl != null ? this.Assets.SmallImageUrl.Clone() as string : null,
+                    LargeImageKey = this.Assets.LargeImageKey,
+                    LargeImageText = this.Assets.LargeImageText,
+                    LargeImageUrl = this.Assets.LargeImageUrl,
+                    SmallImageKey = this.Assets.SmallImageKey,
+                    SmallImageText = this.Assets.SmallImageText,
+                    SmallImageUrl = this.Assets.SmallImageUrl,
                 },
 
                 Party = !HasParty() ? null : new Party
