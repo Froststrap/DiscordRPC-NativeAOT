@@ -146,7 +146,7 @@ namespace DiscordRPC.IO
 
                 //Store the value
                 Logger.Info("Connected to '{0}'", pipename);
-                ConnectedPipe = int.Parse(pipename.Substring(pipename.LastIndexOf('-'))); // TODO: Deprecate this
+                ConnectedPipe = int.Parse(pipename.Substring(pipename.LastIndexOf('-') + 1)); // TODO: Deprecate this
                 _isClosed = false;
             }
             catch (Exception e)
@@ -362,10 +362,7 @@ namespace DiscordRPC.IO
         {
             //If we are already closed, just exit
             if (_isClosed && _stream == null)
-            {
-                Logger.Warning("Tried to close a already closed pipe.");
                 return;
-            }
 
             //flush and dispose
             try
