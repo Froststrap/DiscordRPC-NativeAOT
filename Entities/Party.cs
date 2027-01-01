@@ -53,8 +53,9 @@ namespace DiscordRPC
         [JsonPropertyName("privacy")]
         public PrivacySetting Privacy { get; set; }
 
+        [JsonInclude]
         [JsonPropertyName("size")]
-        private int[] _size
+        internal int[] _size
         {
             get
             {
