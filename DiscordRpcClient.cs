@@ -835,7 +835,7 @@ namespace DiscordRPC
                 //Always send the presence, even if it's identical: a new connection has none. There is nothing to clear on one either.
                 if (_requestedPresence != null)
                 {
-                    connection.EnqueueCommand(new PresenceCommand() { PID = this.ProcessID, Presence = _requestedPresence.Clone() });
+                    connection.EnqueueCommand(new PresenceCommand() { PID = this.ProcessID, Presence = _requestedPresence });
                     CurrentPresence = _requestedPresence.Clone();
                 }
 
