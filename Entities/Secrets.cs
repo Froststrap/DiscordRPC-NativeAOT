@@ -36,8 +36,10 @@ namespace DiscordRPC
             get => _joinSecret;
             set
             {
-                if (!BaseRichPresence.ValidateString(value, out _joinSecret, false, 128))
+                if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 128))
                     throw new StringOutOfRangeException(128);
+
+                _joinSecret = validatedValue;
             }
         }
         private string _joinSecret;

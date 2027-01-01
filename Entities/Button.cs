@@ -21,8 +21,10 @@ namespace DiscordRPC
             get { return _label; }
             set
             {
-                if (!BaseRichPresence.ValidateString(value, out _label, true, 31, Encoding.UTF8))
+                if (!BaseRichPresence.ValidateString(value, out string validatedValue, true, 31, Encoding.UTF8))
                     throw new StringOutOfRangeException(31);
+
+                _label = validatedValue;
             }
         }
         private string _label;
@@ -37,11 +39,13 @@ namespace DiscordRPC
             get { return _url; }
             set
             {
-                if (!BaseRichPresence.ValidateString(value, out _url, false, 512))
+                if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 512))
                     throw new StringOutOfRangeException(512);
 
-                if (!BaseRichPresence.ValidateUrl(_url))
+                if (!BaseRichPresence.ValidateUrl(validatedValue))
                     throw new ArgumentException("Url must be a valid URI");
+
+                _url = validatedValue;
             }
         }
         private string _url;

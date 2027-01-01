@@ -25,8 +25,10 @@ namespace DiscordRPC
             get { return _largeimagekey; }
             set
             {
-                if (!BaseRichPresence.ValidateString(value, out _largeimagekey, false, 256))
+                if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 256))
                     throw new StringOutOfRangeException(256);
+
+                _largeimagekey = validatedValue;
 
                 //Reset the large image ID
                 LargeImageID = null;
@@ -44,8 +46,10 @@ namespace DiscordRPC
             get { return _largeimagetext; }
             set
             {
-                if (!BaseRichPresence.ValidateString(value, out _largeimagetext, false, 128))
+                if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 128))
                     throw new StringOutOfRangeException(128);
+
+                _largeimagetext = validatedValue;
             }
         }
         private string _largeimagetext;
@@ -60,11 +64,13 @@ namespace DiscordRPC
             get { return _largeimageurl; }
             set
             {
-                if (!BaseRichPresence.ValidateString(value, out _largeimageurl, false, 256))
+                if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 256))
                     throw new StringOutOfRangeException(256);
 
-                if (!BaseRichPresence.ValidateUrl(_largeimageurl))
+                if (!BaseRichPresence.ValidateUrl(validatedValue))
                     throw new ArgumentException("Url must be a valid URI");
+
+                _largeimageurl = validatedValue;
             }
         }
         private string _largeimageurl;
@@ -94,8 +100,10 @@ namespace DiscordRPC
             get { return _smallimagekey; }
             set
             {
-                if (!BaseRichPresence.ValidateString(value, out _smallimagekey, false, 256))
+                if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 256))
                     throw new StringOutOfRangeException(256);
+
+                _smallimagekey = validatedValue;
 
                 //Reset the small image id
                 SmallImageID = null;
@@ -113,8 +121,10 @@ namespace DiscordRPC
             get { return _smallimagetext; }
             set
             {
-                if (!BaseRichPresence.ValidateString(value, out _smallimagetext, false, 128))
+                if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 128))
                     throw new StringOutOfRangeException(128);
+
+                _smallimagetext = validatedValue;
             }
         }
         private string _smallimagetext;
@@ -129,11 +139,13 @@ namespace DiscordRPC
             get { return _smallimageurl; }
             set
             {
-                if (!BaseRichPresence.ValidateString(value, out _smallimageurl, false, 256))
+                if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 256))
                     throw new StringOutOfRangeException(256);
 
-                if (!BaseRichPresence.ValidateUrl(_smallimageurl))
+                if (!BaseRichPresence.ValidateUrl(validatedValue))
                     throw new ArgumentException("Url must be a valid URI");
+
+                _smallimageurl = validatedValue;
             }
         }
         private string _smallimageurl;

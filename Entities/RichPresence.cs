@@ -22,8 +22,10 @@ namespace DiscordRPC
             get { return _state; }
             set
             {
-                if (!ValidateString(value, out _state, false, 128))
+                if (!ValidateString(value, out string validatedValue, false, 128))
                     throw new StringOutOfRangeException("State", 0, 128);
+
+                _state = validatedValue;
             }
         }
 
@@ -40,11 +42,13 @@ namespace DiscordRPC
             get { return _stateUrl; }
             set
             {
-                if (!ValidateString(value, out _stateUrl, false, 256))
+                if (!ValidateString(value, out string validatedValue, false, 256))
                     throw new StringOutOfRangeException(256);
 
-                if (!ValidateUrl(_stateUrl))
+                if (!ValidateUrl(validatedValue))
                     throw new ArgumentException("Url must be a valid URI");
+
+                _stateUrl = validatedValue;
             }
         }
         /// <summary>Internal inner state URL string</summary>
@@ -60,8 +64,10 @@ namespace DiscordRPC
             get { return _name; }
             set
             {
-                if (!ValidateString(value, out _name, false, 256))
+                if (!ValidateString(value, out string validatedValue, false, 256))
                     throw new StringOutOfRangeException(256);
+
+                _name = validatedValue;
             }
         }
         /// <summary>Name string</summary>
@@ -77,8 +83,10 @@ namespace DiscordRPC
             get { return _details; }
             set
             {
-                if (!ValidateString(value, out _details, false, 128))
+                if (!ValidateString(value, out string validatedValue, false, 128))
                     throw new StringOutOfRangeException(128);
+
+                _details = validatedValue;
             }
         }
         /// <summary>Internal inner detail string</summary>
@@ -94,11 +102,13 @@ namespace DiscordRPC
             get { return _detailsUrl; }
             set
             {
-                if (!ValidateString(value, out _detailsUrl, false, 256))
+                if (!ValidateString(value, out string validatedValue, false, 256))
                     throw new StringOutOfRangeException(256);
 
-                if (!ValidateUrl(_detailsUrl))
+                if (!ValidateUrl(validatedValue))
                     throw new ArgumentException("Url must be a valid URI");
+
+                _detailsUrl = validatedValue;
             }
         }
         /// <summary>Internal inner detail URL string</summary>
