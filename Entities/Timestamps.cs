@@ -119,7 +119,7 @@ namespace DiscordRPC
         /// <returns></returns>
         public static DateTime FromUnixMilliseconds(ulong unixTime)
         {
-            var epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            var epoch = DateTime.UnixEpoch;
             return epoch.AddMilliseconds(Convert.ToDouble(unixTime));
         }
 
@@ -130,7 +130,7 @@ namespace DiscordRPC
         /// <returns></returns>
         public static ulong ToUnixMilliseconds(DateTime date)
         {
-            var epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            var epoch = DateTime.UnixEpoch;
             if (date.Kind == DateTimeKind.Local)
                 date = date.ToUniversalTime();
 

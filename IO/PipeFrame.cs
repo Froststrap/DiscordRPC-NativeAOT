@@ -164,7 +164,7 @@ namespace DiscordRPC.IO
         private bool TryReadUInt32(Stream stream, out uint value)
         {
             //Read the bytes available to us
-            byte[] bytes = new byte[4];
+            Span<byte> bytes = stackalloc byte[4];
             int cnt = stream.ReadAtLeast(bytes, bytes.Length, false);
 
             //Make sure we actually have a valid value
@@ -174,7 +174,7 @@ namespace DiscordRPC.IO
                 return false;
             }
 
-            value = BitConverter.ToUInt32(bytes, 0);
+            value = BitConverter.ToUInt32(bytes);
             return true;
         }
 
