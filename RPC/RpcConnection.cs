@@ -872,6 +872,15 @@ namespace DiscordRPC.RPC
                     _state != RpcState.Disconnected)
                     return false;
 
+                if (aborting || shutdown)
+                {
+                    lock (l_rtqueue)
+                        _rtqueue.Clear();
+
+                    lock (l_rxqueue)
+                        _rxqueue.Clear();
+                }
+
                 aborting = false;
                 shutdown = false;
                 delay.Reset();
