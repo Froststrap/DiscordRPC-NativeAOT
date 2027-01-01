@@ -28,6 +28,8 @@ namespace DiscordRPC.RPC
         /// </summary>
         public static readonly int POLL_RATE = 1000;
         private const int HandshakeTimeout = 5000;
+        private const int WorkerShutdownTimeout = 16000;
+        private const int ForcedShutdownWait = 1000;
 
         /// <summary>
         /// Should we send a null presence on the fairwells?
@@ -989,6 +991,8 @@ namespace DiscordRPC.RPC
         /// </summary>
         public void Dispose()
         {
+            Thread worker;
+            INamedPipeClient pipe;
             bool disposeResources;
 
             lock (l_states)
@@ -997,13 +1001,34 @@ namespace DiscordRPC.RPC
                     return;
 
                 _disposed = true;
-                disposeResources = thread == null;
+                worker = thread;
+                pipe = namedPipe;
+                disposeResources = worker == null;
+
+                if (!disposeResources)
+                    Close();
             }
 
             if (disposeResources)
+            {
                 DisposeResources();
-            else
-                Close();
+                return;
+            }
+
+            if (worker == Thread.CurrentThread || worker.Join(WorkerShutdownTimeout))
+                return;
+
+            Logger.Warning("RPC worker did not stop in time; closing the IPC pipe.");
+            try
+            {
+                pipe?.Close();
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Failed to force-close the IPC pipe: {0}", ex.Message);
+            }
+
+            worker.Join(ForcedShutdownWait);
         }
 
         private void SignalQueue()
