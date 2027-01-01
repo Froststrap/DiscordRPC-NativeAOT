@@ -517,15 +517,14 @@ namespace DiscordRPC
             if (!IsInitialized)
                 throw new UninitializedException();
 
-            // Clone the presence
+            // Clone and update the presence atomically
             RichPresence presence;
             lock (_sync)
             {
                 presence = CurrentPresence == null ? new RichPresence() : CurrentPresence.Clone();
+                func(presence);
+                SetPresence(presence);
             }
-
-            func(presence);
-            SetPresence(presence);
 
             return presence;
         }
