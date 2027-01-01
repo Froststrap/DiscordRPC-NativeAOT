@@ -369,27 +369,31 @@ namespace DiscordRPC
         /// <exception cref="BadImageFormatException">The user has a default avatar but a format other than PNG is requested.</exception>
         public string GetAvatarURL(AvatarFormat format, AvatarSize size)
         {
-            //Prepare the endpoint
-            string endpoint = $"/avatars/{ID}/{Avatar}";
+            string endpoint;
 
-            //The user has no avatar, so we better replace it with the default
             if (string.IsNullOrEmpty(Avatar))
             {
                 if (format != AvatarFormat.PNG)
-                    throw new BadImageFormatException("The user has no avatar and the requested format " + format.ToString() + " is not supported. (Only supports PNG).");
+                    throw new BadImageFormatException(
+                        "The user has no avatar and the requested format " +
+                        format.ToString() +
+                        " is not supported. (Only supports PNG).");
 
-                // Get the default avatar for the user.
                 int index = (int)((ID >> 22) % 6);
-#pragma warning disable CS0618 // Disable the obsolete warning as we know the discriminator is obsolete and we are validating it here.
+
+#pragma warning disable CS0618
                 if (Discriminator > 0)
                     index = Discriminator % 5;
 #pragma warning restore CS0618
 
                 endpoint = $"/embed/avatars/{index}";
             }
+            else
+            {
+                endpoint = $"/avatars/{ID}/{Avatar}";
+            }
 
-            //Finish of the endpoint
-            return string.Format("https://{0}{1}{2}?size={3}&animated=true", this.CdnEndpoint, endpoint, GetAvatarExtension(format), (int)size);
+            return $"https://{CdnEndpoint}{endpoint}{GetAvatarExtension(format)}?size={(int)size}&animated=true";
         }
 
         /// <summary>

@@ -235,7 +235,8 @@ namespace DiscordRPC.RPC
             }
 
             //Large queue sizes should keep the queue in check
-            Logger.Trace("Enqueue Message: {0}", message.Type);
+            if (Logger.Level <= LogLevel.Trace)
+                Logger.Trace("Enqueue Message: {0}", message.Type);
             lock (l_rxqueue)
             {
                 //If we are too big drop the last element
@@ -721,7 +722,8 @@ namespace DiscordRPC.RPC
                     continue;
                 }
 
-                Logger.Trace("Attempting to send payload: {0}", payload.Command);
+                if (Logger.Level <= LogLevel.Trace)
+                    Logger.Trace("Attempting to send payload: {0}", payload.Command);
 
                 //Prepare the frame
                 PipeFrame frame = new PipeFrame();
@@ -748,9 +750,11 @@ namespace DiscordRPC.RPC
                     }
 
                     //Write it and if it wrote perfectly fine, we will dequeue it
-                    Logger.Trace("Sending payload: {0}", payload.Command);
+                    if (Logger.Level <= LogLevel.Trace)
+                        Logger.Trace("Sending payload: {0}", payload.Command);
 #if DEBUG
-                    Logger.Trace("\t- Frame: {0}", frame.Message);
+                    if (Logger.Level <= LogLevel.Trace)
+                        Logger.Trace("\t- Frame: {0}", frame.Message);
 #endif
                     if (namedPipe.WriteFrame(frame))
                     {
@@ -907,7 +911,8 @@ namespace DiscordRPC.RPC
         /// <param name="state">The state to set it too.</param>
         private void SetConnectionState(RpcState state)
         {
-            Logger.Trace("Setting the connection state to {0}", state.ToString().ToUpperInvariant());
+            if (Logger.Level <= LogLevel.Trace)
+                Logger.Trace("Setting the connection state to {0}", state.ToString().ToUpperInvariant());
             lock (l_states)
             {
                 _state = state;
