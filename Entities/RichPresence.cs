@@ -343,7 +343,7 @@ namespace DiscordRPC
             presence.Type = Type;
             presence.StatusDisplay = StatusDisplay;
 
-            presence.Party = !HasParty() ? Party : null;
+            presence.Party = HasParty() ? Party : null;
             presence.Secrets = HasSecrets() ? Secrets : null;
 
             if (HasAssets())

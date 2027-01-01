@@ -16,6 +16,7 @@ namespace DiscordRPC.IO
         private const int MaxFrameSize = 1024 * 1024;
         private const int MaxQueuedFrames = 128;
         private const int WindowsConnectTimeout = 100;
+        private const int UnixConnectTimeout = 1000;
         private const int WriteTimeout = 5000;
 
         private readonly Queue<PipeFrame> _frames = new Queue<PipeFrame>();
@@ -299,7 +300,9 @@ namespace DiscordRPC.IO
 
             try
             {
-                socket.Connect(new UnixDomainSocketEndPoint(path));
+                using var timeout = new CancellationTokenSource(UnixConnectTimeout);
+                socket.ConnectAsync(new UnixDomainSocketEndPoint(path), timeout.Token)
+                    .AsTask().GetAwaiter().GetResult();
                 return new NetworkStream(socket, ownsSocket: true);
             }
             catch (Exception ex)

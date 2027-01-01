@@ -494,7 +494,7 @@ namespace DiscordRPC
             lock (_sync)
             {
                 //Only send if we are not skipping
-                bool identical = presence == null ? CurrentPresence == null : presence.Matches(CurrentPresence);
+                bool identical = presence == null ? _requestedPresence == null : presence.Matches(_requestedPresence);
                 var snapshot = presence?.Clone();
 
                 if (!SkipIdenticalPresence || !identical)
@@ -521,7 +521,7 @@ namespace DiscordRPC
             RichPresence presence;
             lock (_sync)
             {
-                presence = CurrentPresence == null ? new RichPresence() : CurrentPresence.Clone();
+                presence = _requestedPresence == null ? new RichPresence() : _requestedPresence.Clone();
                 func(presence);
                 SetPresence(presence);
             }
