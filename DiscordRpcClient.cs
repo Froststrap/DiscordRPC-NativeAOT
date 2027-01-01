@@ -264,7 +264,7 @@ namespace DiscordRPC
             if (AutoEvents)
             {
                 Logger.Error("Cannot Invoke client when AutomaticallyInvokeEvents has been set.");
-                return Array.Empty<IMessage>(); name
+                return Array.Empty<IMessage>();
                 //throw new InvalidOperationException("Cannot Invoke client when AutomaticallyInvokeEvents has been set.");
             }
 
