@@ -165,7 +165,7 @@ namespace DiscordRPC.IO
         {
             //Read the bytes available to us
             byte[] bytes = new byte[4];
-            int cnt = stream.ReadAtLeast(bytes, bytes.Length, throwIfEndOfStream: false);
+            int cnt = stream.ReadAtLeast(bytes, bytes.Length, false);
 
             //Make sure we actually have a valid value
             if (cnt != 4)
