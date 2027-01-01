@@ -484,10 +484,6 @@ namespace DiscordRPC.RPC
                         EnqueueMessage(new ConnectionFailedMessage() { FailedPipe = targetPipe });
                     }
                 }
-                //catch(InvalidPipeException e)
-                //{
-                //	Logger.Error("Invalid Pipe Exception: {0}", e.Message);
-                //}
                 catch (Exception e)
                 {
                     Logger.Error("Unhandled Exception: {0}", e.GetType().FullName);

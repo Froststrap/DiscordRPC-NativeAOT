@@ -270,7 +270,6 @@ namespace DiscordRPC
             {
                 Logger.Error("Cannot Invoke client when AutomaticallyInvokeEvents has been set.");
                 return Array.Empty<IMessage>();
-                //throw new InvalidOperationException("Cannot Invoke client when AutomaticallyInvokeEvents has been set.");
             }
 
             //Dequeue all the messages and process them
