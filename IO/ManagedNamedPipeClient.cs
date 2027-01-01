@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipes;
 using System.Net.Sockets;
@@ -14,10 +14,11 @@ namespace DiscordRPC.IO
     public sealed class ManagedNamedPipeClient : INamedPipeClient
     {
         private const int MaxFrameSize = 1024 * 1024;
+        private const int MaxQueuedFrames = 128;
         private const int WindowsConnectTimeout = 100;
         private const int WriteTimeout = 5000;
 
-        private readonly ConcurrentQueue<PipeFrame> _frames = new ConcurrentQueue<PipeFrame>();
+        private readonly Queue<PipeFrame> _frames = new Queue<PipeFrame>();
         private readonly SemaphoreSlim _writeLock = new SemaphoreSlim(1, 1);
         private readonly object _streamLock = new();
 
@@ -88,7 +89,20 @@ namespace DiscordRPC.IO
         }
 
         /// <inheritdoc/>
-        public bool ReadFrame(out PipeFrame frame) => _frames.TryDequeue(out frame);
+        public bool ReadFrame(out PipeFrame frame)
+        {
+            lock (_streamLock)
+            {
+                if (_frames.Count == 0)
+                {
+                    frame = default;
+                    return false;
+                }
+
+                frame = _frames.Dequeue();
+                return true;
+            }
+        }
 
         /// <inheritdoc/>
         public bool WriteFrame(PipeFrame frame)
@@ -161,6 +175,9 @@ namespace DiscordRPC.IO
 
             _disposed = true;
             Close();
+
+            lock (_streamLock)
+                _frames.Clear();
         }
 
         private void Start(Stream stream, int pipe)
@@ -221,6 +238,12 @@ namespace DiscordRPC.IO
                         if (!ReferenceEquals(
                             Volatile.Read(ref _stream), stream))
                             break;
+
+                        if (_frames.Count == MaxQueuedFrames)
+                        {
+                            _frames.Dequeue();
+                            Logger.Warning("Too many queued IPC frames, dropping the oldest frame.");
+                        }
 
                         _frames.Enqueue(new PipeFrame
                         {
