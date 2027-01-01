@@ -241,10 +241,10 @@ namespace DiscordRPC.IO
                             Volatile.Read(ref _stream), stream))
                             break;
 
-                        if (_frames.Count == MaxQueuedFrames)
+                        if (_frames.Count >= MaxQueuedFrames)
                         {
-                            _frames.Dequeue();
-                            Logger.Warning("Too many queued IPC frames, dropping the oldest frame.");
+                            Logger.Warning("Too many queued IPC frames, closing the pipe.");
+                            break;
                         }
 
                         _frames.Enqueue(new PipeFrame
