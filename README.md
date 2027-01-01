@@ -82,12 +82,12 @@ These converters improve compatibility with Discord's API while supporting sourc
 
 ### Named Pipe Connection Timeout
 
-A five-second timeout has been added to named pipe connections to prevent indefinite blocking.
+A 100-millisecond timeout has been added to named pipe connections to prevent indefinite blocking.
 
 csharp
 
 ```csharp
-_stream.Connect(5000);
+_stream.Connect(100);
 ```
 
 Previously, the connection used:
@@ -110,7 +110,7 @@ _stream.Connect(0);
 | JSON Library | Newtonsoft.Json | System.Text.Json |
 | JSON Serialization | Runtime-based | Source-generated |
 | User Field Handling | Original conversion | Custom JSON converters |
-| Pipe Connection | No timeout | Five-second timeout |
+| Pipe Connection | No timeout | 100-millisecond timeout |
 | Trimming | Not supported | Supported |
 
 ## Requirements
