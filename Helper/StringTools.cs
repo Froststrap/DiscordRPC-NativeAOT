@@ -42,22 +42,6 @@ namespace DiscordRPC.Helper
             return encoding.GetByteCount(str) <= bytes;
         }
 
-
-        /// <summary>
-        /// Converts the string into UpperCamelCase (Pascal Case).
-        /// </summary>
-        /// <param name="str">The string to convert</param>
-        /// <returns></returns>
-        public static string ToCamelCase(this string str)
-        {
-            if (str == null) return null;
-
-            return str.ToLowerInvariant()
-                .Split(new[] { "_", " " }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => char.ToUpper(s[0]) + s.Substring(1, s.Length - 1))
-                .Aggregate(string.Empty, (s1, s2) => s1 + s2);
-        }
-
         /// <summary>
         /// Converts the string into UPPER_SNAKE_CASE
         /// </summary>

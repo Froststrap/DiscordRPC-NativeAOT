@@ -6,95 +6,101 @@ using System.Linq;
 namespace DiscordRPC.IO
 {
     /// <summary>
-    /// Provides the location of the Discord IPC pipes for the current operating system.
+    /// Finds the pipes the Discord client may be listening on
     /// </summary>
     public static class PipeLocation
     {
         const string DiscordPipePrefix = @"discord-ipc-";
-        const int MaximumPipeVariations = 10;
+        internal const int MaximumPipeVariations = 10;
 
         static readonly string[] LinuxPackageManagers = new string[]
         {
-            "app/com.discordapp.Discord/",	// Flatpak
-			"snap.discord/",				// Snap
-            ".flatpak/dev.vencord.Vesktop/xdg-run" // Vesktop (Flatpak)
-			// TODO: Add more package managers as needed such as AppImage
-		};
+            "app/com.discordapp.Discord/",          // Flatpak
+            "snap.discord/",                        // Snap
+            ".flatpak/dev.vencord.Vesktop/xdg-run", // Vesktop (Flatpak)
+        };
 
         /// <summary>
-        /// Generates a sequence of pipe names that Discord can use for the IPC for the current operating system.
+        /// Get all possible pipe names for the current platform.
         /// </summary>
-        /// <param name="startPipe">The starting index for the pipe names.</param>
-        /// <returns>An enumerable collection of pipe names.</returns>
-        /// <remarks>
-        /// The names are ordered and will check multiple locations for a suitable pipe. For Unix systems, multiple TEMP directories are checked and multiple package managers are considered.
-        /// This means that there is not a 1 to 1 mapping of pipe names to indices, as there are many locations for a single pipe index.
-        /// </remarks>	
-        public static IEnumerable<string> GetPipes(int startPipe = 0)
+        /// <param name="startPipe">The first pipe index (0-9) to include.</param>
+        /// <returns>The pipe names on Windows, and the full socket paths on other platforms.</returns>
+        public static IEnumerable<string> GetPipes(int startPipe = 0) => GetPipes(startPipe, MaximumPipeVariations);
+
+        internal static IEnumerable<string> GetPipes(int start, int end)
         {
-            bool isUnix = IsOSUnix();
-            if (IsOSUnix())
+            IEnumerable<string> names = Enumerable.Range(start, Math.Max(end - start, 0)).Select(i => $"{DiscordPipePrefix}{i}");
+
+            if (OperatingSystem.IsWindows())
+                return names;
+
+            return UnixDirectories().Distinct(StringComparer.Ordinal).SelectMany(directory => names.Select(name => Path.Combine(directory, name)));
+        }
+
+        /// <summary>
+        /// Gets the index at the end of a pipe's name
+        /// </summary>
+        internal static int GetIndex(string pipe)
+            => int.TryParse(pipe.AsSpan(pipe.LastIndexOf('-') + 1), out int index) ? index : 0;
+
+        private static IEnumerable<string> UnixDirectories()
+        {
+            foreach (string variable in new[] { "XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP" })
             {
-                return Enumerable.Range(startPipe, MaximumPipeVariations).SelectMany(GetUnixPipes);
+                string value = Environment.GetEnvironmentVariable(variable);
+
+                if (string.IsNullOrWhiteSpace(value))
+                    continue;
+
+                foreach (string directory in WithPackageManagers(value))
+                    yield return directory;
             }
-            else
+
+            foreach (string directory in WithPackageManagers("/tmp"))
+                yield return directory;
+
+            //TMPDIR may be missing or overridden (such as by a nix shell), but Discord always uses the GUI session's own one
+            if (OperatingSystem.IsMacOS())
             {
-                return Enumerable.Range(startPipe, MaximumPipeVariations).SelectMany(GetWindowsPipes);
+                foreach (string directory in MacTemporaryDirectories())
+                    yield return directory;
             }
         }
 
-        private static IEnumerable<string> GetWindowsPipes(int index)
+        private static IEnumerable<string> WithPackageManagers(string directory)
         {
-            yield return $"{DiscordPipePrefix}{index}";
-        }
+            if (!Directory.Exists(directory))
+                yield break;
 
-        private static IEnumerable<string> GetUnixPipes(int index)
-        {
-            foreach (var tempDir in TemporaryDirectories())
+            yield return directory;
+
+            foreach (string packageManager in LinuxPackageManagers)
             {
-                // No Package Manager. First because its common for MacOS. 
-                // Linux users tend to either just use a browser or a package manager.
-                yield return Path.Combine(tempDir, $"{DiscordPipePrefix}{index}");
+                string nested = Path.Combine(directory, packageManager);
 
-                // Package Managers
-                foreach (var pmDir in LinuxPackageManagers)
-                    yield return Path.Combine(tempDir, pmDir, $"{DiscordPipePrefix}{index}");
+                if (Directory.Exists(nested))
+                    yield return nested;
             }
         }
 
-        private static IEnumerable<string> TemporaryDirectories()
+        private static IEnumerable<string> MacTemporaryDirectories()
         {
-            string temp;
-            temp = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
-            if (temp != null)
-                yield return temp;
+            foreach (string level1 in Entries("/private/var/folders"))
+            {
+                foreach (string level2 in Entries(level1))
+                {
+                    string temp = Path.Combine(level2, "T");
 
-            temp = Environment.GetEnvironmentVariable("TMPDIR");
-            if (temp != null)
-                yield return temp;
-
-            temp = Environment.GetEnvironmentVariable("TMP");
-            if (temp != null)
-                yield return temp;
-
-            temp = Environment.GetEnvironmentVariable("TEMP");
-            if (temp != null)
-                yield return temp;
-
-            yield return "/temp";
+                    if (Entries(temp, $"{DiscordPipePrefix}*").Length > 0)
+                        yield return temp;
+                }
+            }
         }
 
-        private static bool IsOSUnix()
+        private static string[] Entries(string path, string pattern = "*")
         {
-            if (Environment.OSVersion.Platform == PlatformID.Unix)
-                return true;
-
-#if NETFRAMEWORK // MacOS was replaced with Unix in .NET Core
-			if (Environment.OSVersion.Platform == PlatformID.MacOSX)
-				return true;
-#endif
-
-            return false;
+            try { return Directory.GetFileSystemEntries(path, pattern); }
+            catch (Exception) { return Array.Empty<string>(); } //Other users' folders can't be read
         }
     }
 }

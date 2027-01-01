@@ -19,7 +19,7 @@ namespace DiscordRPC.Message
         /// <summary>
         /// The <see cref="Secrets.JoinSecret" /> to connect with. 
         /// </summary>
-        [JsonPropertyName("secret")]
+        [JsonInclude, JsonPropertyName("secret")] //JsonInclude: properties without a public setter are ignored otherwise
         public string Secret { get; internal set; }
     }
 }

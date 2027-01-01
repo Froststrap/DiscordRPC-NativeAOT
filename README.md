@@ -87,7 +87,7 @@ A 100-millisecond timeout has been added to named pipe connections to prevent in
 csharp
 
 ```csharp
-_stream.Connect(100);
+stream.Connect(WindowsConnectTimeout); // 100
 ```
 
 Previously, the connection used:

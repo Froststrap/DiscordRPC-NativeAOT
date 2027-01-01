@@ -1,447 +1,244 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using DiscordRPC.Logging;
-using System.IO.Pipes;
-using System.Threading;
+using System.Collections.Concurrent;
 using System.IO;
+using System.IO.Pipes;
+using System.Net.Sockets;
+using System.Threading;
+using DiscordRPC.Logging;
 
 namespace DiscordRPC.IO
 {
     /// <summary>
-    /// A named pipe client using the .NET framework <see cref="NamedPipeClientStream"/>
+    /// The default pipe client: a named pipe on Windows, and Discord's Unix domain socket everywhere else.
     /// </summary>
     public sealed class ManagedNamedPipeClient : INamedPipeClient
     {
-        /// <summary>
-        /// The logger for the Pipe client to use
-        /// </summary>
-        public ILogger Logger { get; set; }
+        private const int MaxFrameSize = 1024 * 1024;
+        private const int WindowsConnectTimeout = 100;
+
+        private readonly ConcurrentQueue<PipeFrame> _frames = new ConcurrentQueue<PipeFrame>();
+        private readonly object _writeLock = new object();
+
+        private Stream _stream;
+        private volatile bool _closed = true;
+        private volatile bool _disposed;
+
+        /// <inheritdoc/>
+        public ILogger Logger { get; set; } = new NullLogger();
 
         /// <summary>
-        /// Checks if the client is connected
+        /// Called from the read thread when a frame has been queued or the pipe has closed, so the connection doesn't have to wait for its next poll.
         /// </summary>
+        internal Action Updated { get; set; }
+
+        /// <inheritdoc/>
         public bool IsConnected
         {
             get
             {
-                //This will trigger if the stream is disabled. This should prevent the lock check
-                if (_isClosed) return false;
-                lock (l_stream)
+                if (_closed || _disposed)
+                    return false;
+
+                Stream stream = Volatile.Read(ref _stream);
+
+                if (stream == null)
+                    return false;
+
+                try
                 {
-                    //We cannot be sure its still connected, so lets double check
-                    return _stream != null && _stream.IsConnected;
+                    return stream is not NamedPipeClientStream pipe || pipe.IsConnected;
+                }
+                catch (Exception)
+                {
+                    return false;
                 }
             }
         }
 
-        /// <summary>
-        /// The pipe we are currently connected too.
-        /// </summary>
-        public int ConnectedPipe { get; private set; }
+        /// <inheritdoc/>
+        public int ConnectedPipe { get; private set; } = -1;
 
-        private NamedPipeClientStream _stream;
-
-        private byte[] _buffer = new byte[PipeFrame.MAX_SIZE];
-
-        private Queue<PipeFrame> _framequeue = new Queue<PipeFrame>();
-        private object _framequeuelock = new object();
-
-        private volatile bool _isDisposed = false;
-        private volatile bool _isClosed = true;
-
-        private object l_stream = new object();
-
-        /// <summary>
-        /// Creates a new instance of a Managed NamedPipe client. Doesn't connect to anything yet, just setups the values.
-        /// </summary>
-        public ManagedNamedPipeClient()
-        {
-            Logger = new NullLogger();
-            _stream = null;
-        }
-
-        /// <summary>
-        /// Connects to the pipe
-        /// </summary>
-        /// <param name="pipe"></param>
-        /// <returns></returns>
+        /// <inheritdoc/>
         public bool Connect(int pipe)
         {
-            Logger.Trace("ManagedNamedPipeClient.Connection({0})", pipe);
+            ObjectDisposedException.ThrowIf(_disposed, this);
 
-            if (_isDisposed)
-                throw new ObjectDisposedException("NamedPipe");
+            if (pipe >= PipeLocation.MaximumPipeVariations)
+                throw new ArgumentOutOfRangeException(nameof(pipe), "Argument cannot be greater than 9");
 
-            if (pipe > 9)
-                throw new ArgumentOutOfRangeException("pipe", "Argument cannot be greater than 9");
+            Close();
 
+            int start = pipe < 0 ? 0 : pipe;
+            int end = pipe < 0 ? PipeLocation.MaximumPipeVariations : pipe + 1;
 
-            int startPipe = 0;
-            if (pipe >= 0)
-                startPipe = pipe;
-
-            foreach (var pipename in PipeLocation.GetPipes(startPipe))
+            foreach (string location in PipeLocation.GetPipes(start, end))
             {
-                if (AttemptConnection(pipename))
-                {
-                    BeginReadStream();
-                    return true;
-                }
+                Stream stream = OperatingSystem.IsWindows() ? ConnectWindows(location) : ConnectUnix(location);
+
+                if (stream == null)
+                    continue;
+
+                Logger.Info("Connected to '{0}'", location);
+                Start(stream, PipeLocation.GetIndex(location));
+                return true;
             }
 
             return false;
         }
 
-        /// <summary>
-        /// Attempts a new connection
-        /// </summary>
-        /// <returns></returns>
-        private bool AttemptConnection(string pipename)
-        {
-            if (_isDisposed)
-                throw new ObjectDisposedException("_stream");
+        /// <inheritdoc/>
+        public bool ReadFrame(out PipeFrame frame) => _frames.TryDequeue(out frame);
 
-            try
-            {
-                //Create the client
-                lock (l_stream)
-                {
-                    Logger.Info("Attempting to connect to '{0}'", pipename);
-                    _stream = new NamedPipeClientStream(".", pipename, PipeDirection.InOut, PipeOptions.Asynchronous);
-
-                    // Native AOT 适配：使用带超时的同步连接，避免无限阻塞
-                    try
-                    {
-                        _stream.Connect(100);
-                        Logger.Trace("Connect() returned, checking connection status...");
-                    }
-                    catch (TimeoutException)
-                    {
-                        Logger.Trace("Connection to '{0}' timed out", pipename);
-                        Close();
-                        return false;
-                    }
-                    catch (IOException ex)
-                    {
-                        // Discord 未运行时会抛出 IOException: "All pipe instances are busy"
-                        Logger.Error("Connection to '{0}' failed: {1}", pipename, ex.Message);
-                        Close();
-                        return false;
-                    }
-
-                    //Spin for a bit while we wait for it to finish connecting
-                    Logger.Trace("Waiting for connection...");
-                    int timeout = 100; // 1秒内确认连接状态
-                    while (!_stream.IsConnected && timeout-- > 0) { Thread.Sleep(10); }
-
-                    if (!_stream.IsConnected)
-                    {
-                        Logger.Error("Connection state check failed after Connect()");
-                        Close();
-                        return false;
-                    }
-                }
-
-                //Store the value
-                Logger.Info("Connected to '{0}'", pipename);
-                ConnectedPipe = int.Parse(pipename.Substring(pipename.LastIndexOf('-') + 1)); // TODO: Deprecate this
-                _isClosed = false;
-            }
-            catch (Exception e)
-            {
-                //Something happened, try again
-                //TODO: Log the failure condition
-                Logger.Error("Failed connection to {0}. {1}", pipename, e.Message);
-                Close();
-            }
-
-            Logger.Trace("Done. Result: {0}", _isClosed);
-            return !_isClosed;
-        }
-
-        /// <summary>
-        /// Starts a read. Can be executed in another thread.
-        /// </summary>
-        private void BeginReadStream()
-        {
-            if (_isClosed) return;
-            try
-            {
-                lock (l_stream)
-                {
-                    //Make sure the stream is valid
-                    if (_stream == null || !_stream.IsConnected) return;
-
-                    Logger.Trace("Beginning Read of {0} bytes", _buffer.Length);
-                    _stream.BeginRead(_buffer, 0, _buffer.Length, new AsyncCallback(EndReadStream), _stream.IsConnected);
-                }
-            }
-            catch (ObjectDisposedException)
-            {
-                Logger.Warning("Attempted to start reading from a disposed pipe");
-                return;
-            }
-            catch (InvalidOperationException)
-            {
-                //The pipe has been closed
-                Logger.Warning("Attempted to start reading from a closed pipe");
-                return;
-            }
-            catch (Exception e)
-            {
-                Logger.Error("An exception occurred while starting to read a stream: {0}", e.Message);
-                Logger.Error(e.StackTrace);
-            }
-        }
-
-        /// <summary>
-        /// Ends a read. Can be executed in another thread.
-        /// </summary>
-        /// <param name="callback"></param>
-        private void EndReadStream(IAsyncResult callback)
-        {
-            Logger.Trace("Ending Read");
-            int bytes = 0;
-
-            try
-            {
-                //Attempt to read the bytes, catching for IO exceptions or dispose exceptions
-                lock (l_stream)
-                {
-                    //Make sure the stream is still valid
-                    if (_stream == null || !_stream.IsConnected) return;
-
-                    //Read our bytes
-                    bytes = _stream.EndRead(callback);
-                }
-            }
-            catch (IOException)
-            {
-                Logger.Warning("Attempted to end reading from a closed pipe");
-                return;
-            }
-            catch (NullReferenceException)
-            {
-                Logger.Warning("Attempted to read from a null pipe");
-                return;
-            }
-            catch (ObjectDisposedException)
-            {
-                Logger.Warning("Attempted to end reading from a disposed pipe");
-                return;
-            }
-            catch (Exception e)
-            {
-                Logger.Error("An exception occurred while ending a read of a stream: {0}", e.Message);
-                Logger.Error(e.StackTrace);
-                return;
-            }
-
-            //How much did we read?
-            Logger.Trace("Read {0} bytes", bytes);
-
-            //Did we read anything? If we did we should enqueue it.
-            if (bytes > 0)
-            {
-                //Load it into a memory stream and read the frame
-                using (MemoryStream memory = new MemoryStream(_buffer, 0, bytes))
-                {
-                    try
-                    {
-                        PipeFrame frame = new PipeFrame();
-                        if (frame.ReadStream(memory))
-                        {
-                            Logger.Trace("Read a frame: {0}", frame.Opcode);
-
-                            //Enqueue the stream
-                            lock (_framequeuelock)
-                                _framequeue.Enqueue(frame);
-                        }
-                        else
-                        {
-                            //TODO: Enqueue a pipe close event here as we failed to read something.
-                            Logger.Error("Pipe failed to read from the data received by the stream.");
-                            Close();
-                        }
-                    }
-                    catch (Exception e)
-                    {
-                        Logger.Error("A exception has occurred while trying to parse the pipe data: {0}", e.Message);
-                        Close();
-                    }
-                }
-            }
-            else
-            {
-                //If we read 0 bytes, its probably a broken pipe. However, I have only confirmed this is the case for MacOSX.
-                Logger.Error("Empty frame was read on {0}, aborting.", Environment.OSVersion);
-                Close();
-            }
-
-            //We are still connected, so continue to read
-            if (!_isClosed && IsConnected)
-            {
-                Logger.Trace("Starting another read");
-                BeginReadStream();
-            }
-        }
-
-        /// <summary>
-        /// Reads a frame, returning false if none are available
-        /// </summary>
-        /// <param name="frame"></param>
-        /// <returns></returns>
-        public bool ReadFrame(out PipeFrame frame)
-        {
-            if (_isDisposed)
-                throw new ObjectDisposedException("_stream");
-
-            //Check the queue, returning the pipe if we have anything available. Otherwise null.
-            lock (_framequeuelock)
-            {
-                if (_framequeue.Count == 0)
-                {
-                    //We found nothing, so just default and return null
-                    frame = default(PipeFrame);
-                    return false;
-                }
-
-                //Return the dequeued frame
-                frame = _framequeue.Dequeue();
-                return true;
-            }
-        }
-
-        /// <summary>
-        /// Writes a frame to the pipe
-        /// </summary>
-        /// <param name="frame"></param>
-        /// <returns></returns>
+        /// <inheritdoc/>
         public bool WriteFrame(PipeFrame frame)
         {
-            if (_isDisposed)
-                throw new ObjectDisposedException("_stream");
+            ObjectDisposedException.ThrowIf(_disposed, this);
 
-            //Write the frame. We are assuming proper duplex connection here
-            if (_isClosed || !IsConnected)
+            Stream stream = Volatile.Read(ref _stream);
+
+            if (_closed || stream == null)
             {
                 Logger.Error("Failed to write frame because the stream is closed");
                 return false;
             }
 
+            if (frame.Data == null)
+                frame.Data = Array.Empty<byte>();
+
             try
             {
-                //Write the pipe
-                //This can only happen on the main thread so it should be fine.
-                frame.WriteStream(_stream);
+                lock (_writeLock)
+                {
+                    frame.WriteStream(stream);
+                    stream.Flush();
+                }
+
                 return true;
             }
-            catch (IOException io)
+            catch (Exception ex)
             {
-                Logger.Error("Failed to write frame because of a IO Exception: {0}", io.Message);
+                Logger.Error("Failed to write frame: {0}", ex.Message);
+                return false;
             }
-            catch (ObjectDisposedException)
-            {
-                Logger.Warning("Failed to write frame as the stream was already disposed");
-            }
-            catch (InvalidOperationException)
-            {
-                Logger.Warning("Failed to write frame because of a invalid operation");
-            }
-
-            //We must have failed the try catch
-            return false;
         }
 
-        /// <summary>
-        /// Closes the pipe
-        /// </summary>
+        /// <inheritdoc/>
         public void Close()
         {
-            //If we are already closed, just exit
-            if (_isClosed && _stream == null)
+            _closed = true;
+
+            Stream stream = Interlocked.Exchange(ref _stream, null);
+
+            if (stream == null)
                 return;
 
-            //flush and dispose
+            try { stream.Dispose(); }
+            catch (Exception) { }
+        }
+
+        /// <inheritdoc/>
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            Close();
+        }
+
+        private void Start(Stream stream, int pipe)
+        {
+            _frames.Clear();
+
+            _stream = stream;
+            ConnectedPipe = pipe;
+            _closed = false;
+
+            Thread reader = new Thread(() => ReadLoop(stream))
+            {
+                IsBackground = true,
+                Name = "Discord IPC Read"
+            };
+
+            reader.Start();
+        }
+
+        private void ReadLoop(Stream stream)
+        {
+            byte[] header = new byte[8];
+
             try
             {
-                //Wait for the stream object to become available.
-                lock (l_stream)
+                while (!_closed && !_disposed)
                 {
-                    if (_stream != null)
-                    {
-                        try
-                        {
-                            //Stream isn't null, so flush it and then dispose of it.\
-                            // We are doing a catch here because it may throw an error during this process and we dont care if it fails.
-                            _stream.Dispose();
-                        }
-                        catch (Exception)
-                        {
-                            //We caught an error, but we dont care anyways because we are disposing of the stream.
-                        }
+                    stream.ReadExactly(header);
 
-                        //Make the stream null and set our flag.
-                        _stream = null;
-                        _isClosed = true;
-                    }
-                    else
+                    uint opcode = BitConverter.ToUInt32(header, 0);
+                    uint length = BitConverter.ToUInt32(header, 4);
+
+                    if (length > MaxFrameSize)
                     {
-                        //The stream is already null?
-                        Logger.Warning("Stream was closed, but no stream was available to begin with!");
+                        Logger.Error("Closing the pipe: received a frame of {0} bytes, which is over the limit of {1}", length, MaxFrameSize);
+                        break;
                     }
+
+                    byte[] data = new byte[length];
+                    stream.ReadExactly(data);
+
+                    _frames.Enqueue(new PipeFrame { Opcode = (Opcode)opcode, Data = data });
+                    Updated?.Invoke();
                 }
             }
-            catch (ObjectDisposedException)
+            catch (Exception ex)
             {
-                //ITs already been disposed
-                Logger.Warning("Tried to dispose already disposed stream");
+                Logger.Trace("Discord IPC read loop ended: {0}", ex.Message);
             }
             finally
             {
-                //For good measures, we will mark the pipe as closed anyways
-                _isClosed = true;
-            }
-        }
-
-        /// <summary>
-        /// Disposes of the stream
-        /// </summary>
-        public void Dispose()
-        {
-            //Prevent double disposing
-            if (_isDisposed) return;
-
-            //Close the stream (disposing of it too)
-            if (!_isClosed) Close();
-
-            //Dispose of the stream if it hasnt been destroyed already.
-            lock (l_stream)
-            {
-                if (_stream != null)
+                //Only close our own stream, we may have already been reconnected with a new one
+                if (ReferenceEquals(Volatile.Read(ref _stream), stream))
                 {
-                    _stream.Dispose();
-                    _stream = null;
+                    Close();
+                    Updated?.Invoke();
                 }
             }
-
-            //Set our dispose flag
-            _isDisposed = true;
         }
 
-        [System.Obsolete("Use PipePermutation.GetPipes instead", true)]
-        public static string GetPipeName(int pipe)
-            => string.Empty;
-        [System.Obsolete("Use PipePermutation.GetPipes instead", true)]
-        public static string GetPipeName(int pipe, string sandbox)
-            => string.Empty;
-        [System.Obsolete("Use PipePermutation.GetPipes instead", true)]
-        public static string GetPipeSandbox()
-            => string.Empty;
-        [System.Obsolete("Use PipePermutation.GetPipes instead", true)]
-        public static bool IsUnix()
-            => true;
+        private NamedPipeClientStream ConnectWindows(string name)
+        {
+            NamedPipeClientStream stream = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+
+            try
+            {
+                stream.Connect(WindowsConnectTimeout);
+                return stream;
+            }
+            catch (Exception ex)
+            {
+                Logger.Trace("Could not connect to '{0}': {1}", name, ex.Message);
+                stream.Dispose();
+                return null;
+            }
+        }
+
+        private NetworkStream ConnectUnix(string path)
+        {
+            if (!File.Exists(path))
+                return null;
+
+            Socket socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+
+            try
+            {
+                socket.Connect(new UnixDomainSocketEndPoint(path));
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch (Exception ex)
+            {
+                Logger.Trace("Could not connect to '{0}': {1}", path, ex.Message);
+                socket.Dispose();
+                return null;
+            }
+        }
     }
 }

@@ -123,6 +123,7 @@ namespace DiscordRPC
         }
         private bool _shutdownOnly = true;
         private object _sync = new object();
+        private RichPresence _requestedPresence; //What was last asked for, as CurrentPresence is overwritten by Discord's response
 
         #region Events
 
@@ -471,16 +472,8 @@ namespace DiscordRPC
             if (!IsInitialized)
                 Logger.Warning("The client is not yet initialized, storing the presence as a state instead.");
 
-            //Send the event
-            if (presence == null)
+            if (presence != null)
             {
-                //Clear the presence
-                if (!SkipIdenticalPresence || CurrentPresence != null)
-                    connection.EnqueueCommand(new PresenceCommand() { PID = this.ProcessID, Presence = null });
-            }
-            else
-            {
-                //Send valid presence
                 //Validate the presence with our settings
                 if (presence.HasSecrets() && !HasRegisteredUriScheme)
                     throw new BadPresenceException("Cannot send a presence with secrets as this object has not registered a URI scheme. Please enable the uri scheme registration in the DiscordRpcClient constructor.");
@@ -490,16 +483,18 @@ namespace DiscordRPC
 
                 if (presence.HasSecrets() && !presence.HasParty())
                     Logger.Warning("The presence has set the secrets but no buttons will show as there is no party available.");
-
-                //Send the presence, but only if we are not skipping
-                if (!SkipIdenticalPresence || !presence.Matches(CurrentPresence))
-                    connection.EnqueueCommand(new PresenceCommand() { PID = this.ProcessID, Presence = presence.Clone() });
             }
 
-            //Update our local store
+            //Send the presence and update our local store together, so SynchronizeState can't run in between and discard this command
             lock (_sync)
             {
+                //Only send if we are not skipping
+                bool identical = presence == null ? CurrentPresence == null : presence.Matches(CurrentPresence);
+                if (!SkipIdenticalPresence || !identical)
+                    connection.EnqueueCommand(new PresenceCommand() { PID = this.ProcessID, Presence = presence?.Clone() });
+
                 CurrentPresence = presence?.Clone();
+                _requestedPresence = presence?.Clone();
             }
         }
 
@@ -760,19 +755,19 @@ namespace DiscordRPC
         /// <param name="type">The new subscription as a flag. Events selected in the flag will be subscribed too and the other events will be unsubscribed.</param>
         public void SetSubscription(EventType type)
         {
-            if (IsInitialized)
-            {
-                //Calculate what needs to be unsubscribed
-                SubscribeToTypes(Subscription & ~type, true);
-                SubscribeToTypes(~Subscription & type, false);
-            }
-            else
-            {
-                Logger.Warning("Client has not yet initialized, but events are being subscribed too. Storing them as state instead.");
-            }
-
             lock (_sync)
             {
+                if (IsInitialized)
+                {
+                    //Calculate what needs to be unsubscribed
+                    SubscribeToTypes(Subscription & ~type, true);
+                    SubscribeToTypes(~Subscription & type, false);
+                }
+                else
+                {
+                    Logger.Warning("Client has not yet initialized, but events are being subscribed too. Storing them as state instead.");
+                }
+
                 Subscription = type;
             }
         }
@@ -826,10 +821,22 @@ namespace DiscordRPC
             if (!IsInitialized)
                 throw new UninitializedException();
 
-            //Set the presence and if we have registered the uri scheme, resubscribe.
-            SetPresence(CurrentPresence);
-            if (HasRegisteredUriScheme)
-                SubscribeToTypes(Subscription, false);
+            lock (_sync)
+            {
+                //This replaces whatever is still waiting to be sent
+                connection.DiscardStateCommands();
+
+                //Always send the presence, even if it's identical: a new connection has none. There is nothing to clear on one either.
+                if (_requestedPresence != null)
+                {
+                    connection.EnqueueCommand(new PresenceCommand() { PID = this.ProcessID, Presence = _requestedPresence.Clone() });
+                    CurrentPresence = _requestedPresence.Clone();
+                }
+
+                //If we have registered the uri scheme, resubscribe.
+                if (HasRegisteredUriScheme)
+                    SubscribeToTypes(Subscription, false);
+            }
         }
 
         /// <summary>

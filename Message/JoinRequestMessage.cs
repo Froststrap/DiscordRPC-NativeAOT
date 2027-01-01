@@ -19,7 +19,7 @@ namespace DiscordRPC.Message
         /// <summary>
         /// The discord user that is requesting access.
         /// </summary>
-        [JsonPropertyName("user")]
+        [JsonInclude, JsonPropertyName("user")] //JsonInclude: properties without a public setter are ignored otherwise
         public User User { get; internal set; }
     }
 }

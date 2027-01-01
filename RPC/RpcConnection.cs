@@ -34,11 +34,6 @@ namespace DiscordRPC.RPC
         private static readonly bool CLEAR_ON_SHUTDOWN = true;
 
         /// <summary>
-        /// Should we work in a lock step manner? This option is semi-obsolete and may not work as expected.
-        /// </summary>
-        private static readonly bool LOCK_STEP = false;
-
-        /// <summary>
         /// The logger used by the RPC connection
         /// </summary>
         public ILogger Logger
@@ -136,6 +131,8 @@ namespace DiscordRPC.RPC
             this.processID = processID;
             this.targetPipe = targetPipe;
             this.namedPipe = client;
+            if (client is ManagedNamedPipeClient managed)
+                managed.Updated = () => queueUpdatedEvent.Set();
             this.ShutdownOnly = true;
 
             //Assign a default logger
@@ -182,6 +179,39 @@ namespace DiscordRPC.RPC
 
                 //Enqueue the message
                 _rtqueue.Enqueue(command);
+            }
+
+            //Wake the connection up so the command is sent now, rather than at the next poll
+            queueUpdatedEvent.Set();
+        }
+
+        /// <summary>
+        /// Removes the unsent presence and subscription commands. Used when the whole state is about to be sent again.
+        /// </summary>
+        internal void DiscardStateCommands()
+        {
+            lock (l_rtqueue)
+            {
+                ICommand[] commands = _rtqueue.ToArray();
+                _rtqueue.Clear();
+
+                foreach (ICommand command in commands)
+                {
+                    if (command is not PresenceCommand && command is not SubscribeCommand)
+                        _rtqueue.Enqueue(command);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Removes a command that has been dealt with, unless the queue was changed since it was peeked.
+        /// </summary>
+        private void DequeueCommand(ICommand command)
+        {
+            lock (l_rtqueue)
+            {
+                if (_rtqueue.Count > 0 && ReferenceEquals(_rtqueue.Peek(), command))
+                    _rtqueue.Dequeue();
             }
         }
 
@@ -322,15 +352,21 @@ namespace DiscordRPC.RPC
 
                         //Continuously iterate, waiting for the frame
                         //We want to only stop reading if the inside tells us (mainloop), if we are aborting (abort) or the pipe disconnects
-                        // We dont want to exit on a shutdown, as we still have information
                         PipeFrame frame;
                         bool mainloop = true;
-                        while (mainloop && !aborting && !shutdown && namedPipe.IsConnected)
+                        while (mainloop && !aborting && !shutdown)
                         {
                             #region Read Loop
 
+                            //Checked before reading, so the frames received just before a disconnect (such as the close reason) still get processed
+                            bool connected = namedPipe.IsConnected;
+                            bool hasFrame = namedPipe.ReadFrame(out frame);
+
+                            if (!connected && !hasFrame)
+                                break;
+
                             //Iterate over every frame we have queued up, processing its contents
-                            if (namedPipe.ReadFrame(out frame))
+                            if (hasFrame)
                             {
                                 #region Read Payload
                                 Logger.Trace("Read Payload: {0}", frame.Opcode);
@@ -412,12 +448,17 @@ namespace DiscordRPC.RPC
                                 //Process the entire command queue we have left
                                 ProcessCommandQueue();
 
-                                //Wait for some time, or until a command has been queued up
-                                queueUpdatedEvent.WaitOne(POLL_RATE);
+                                //Wait for some time, or until a command has been queued up. There may be more frames to read if we just had one.
+                                if (!hasFrame)
+                                    queueUpdatedEvent.WaitOne(POLL_RATE);
                             }
 
                             #endregion
                         }
+
+                        //We were told to shutdown, so send the goodbyes that it queued
+                        if (mainloop && shutdown && !aborting)
+                            ProcessCommandQueue();
                         #endregion
 
                         Logger.Trace("Left main read loop for some reason. Aborting: {0}, Shutting Down: {1}", aborting, shutdown);
@@ -638,10 +679,6 @@ namespace DiscordRPC.RPC
                     item = _rtqueue.Peek();
                 }
 
-                //BReak out of the loop as soon as we send this item
-                if (shutdown || (!aborting && LOCK_STEP))
-                    needsWriting = false;
-
                 //Prepare the payload
                 IPayload payload = item.PreparePayload(GetNextNonce());
                 Logger.Trace("Attempting to send payload: {0}", payload.Command);
@@ -656,7 +693,7 @@ namespace DiscordRPC.RPC
 
                     //Queue the item
                     Logger.Trace("Handwave sent, ending queue processing.");
-                    lock (l_rtqueue) _rtqueue.Dequeue();
+                    DequeueCommand(item);
 
                     //Stop sending any more messages
                     return;
@@ -667,7 +704,7 @@ namespace DiscordRPC.RPC
                     {
                         //We are aborting, so just dequeue the message and dont bother sending it
                         Logger.Warning("- skipping frame because of abort.");
-                        lock (l_rtqueue) _rtqueue.Dequeue();
+                        DequeueCommand(item);
                     }
                     else
                     {
@@ -681,7 +718,7 @@ namespace DiscordRPC.RPC
                         catch (Exception e) when (e is InvalidOperationException or NotSupportedException or JsonException)
                         {
                             Logger.Error("Dropping a {0} command that could not be serialized: {1}", payload.Command, e.Message);
-                            lock (l_rtqueue) _rtqueue.Dequeue();
+                            DequeueCommand(item);
                             continue;
                         }
 
@@ -694,7 +731,7 @@ namespace DiscordRPC.RPC
                         {
                             //We sent it, so now dequeue it
                             Logger.Trace("Sent Successfully.");
-                            lock (l_rtqueue) _rtqueue.Dequeue();
+                            DequeueCommand(item);
                         }
                         else
                         {

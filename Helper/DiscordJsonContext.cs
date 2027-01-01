@@ -15,6 +15,7 @@ namespace DiscordRPC.Helper
     [JsonSerializable(typeof(Handshake))]
     [JsonSerializable(typeof(EventPayload))]
     [JsonSerializable(typeof(ArgumentPayload))]
+    [JsonSerializable(typeof(ClosePayload))]
     [JsonSerializable(typeof(PresenceCommand))]
     [JsonSerializable(typeof(SubscribeCommand))]
     [JsonSerializable(typeof(RespondCommand))]

@@ -50,6 +50,10 @@ namespace DiscordRPC.Registry
             {
                 return new MacUriScheme(logger).Register(info);
             }
+            else if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Linux))
+            {
+                return new UnixUriScheme(logger).Register(info);
+            }
             else
             {
                 logger?.Error("Unknown Platform: {0}", System.Runtime.InteropServices.RuntimeInformation.OSDescription);
@@ -66,6 +70,9 @@ namespace DiscordRPC.Registry
 
                 case PlatformID.MacOSX:
                     return new MacUriScheme(logger).Register(info);
+
+                case PlatformID.Unix:
+                    return new UnixUriScheme(logger).Register(info);
 
                 default:
                     logger?.Error("Unknown Platform: {0}", Environment.OSVersion.Platform);

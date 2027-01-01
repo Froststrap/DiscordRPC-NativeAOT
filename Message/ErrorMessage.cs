@@ -15,13 +15,13 @@ namespace DiscordRPC.Message
         /// <summary>
         /// The Discord error code.
         /// </summary>
-        [JsonPropertyName("code")]
+        [JsonInclude, JsonPropertyName("code")] //JsonInclude: properties without a public setter are ignored otherwise
         public ErrorCode Code { get; internal set; }
 
         /// <summary>
         /// The message associated with the error code.
         /// </summary>
-        [JsonPropertyName("message")]
+        [JsonInclude, JsonPropertyName("message")] //JsonInclude: properties without a public setter are ignored otherwise
         public string Message { get; internal set; }
 
     }
