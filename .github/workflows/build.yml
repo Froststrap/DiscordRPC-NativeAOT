@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -48,8 +50,6 @@ jobs:
           path: ./artifacts/*.nupkg
           if-no-files-found: error
 
-      # Only runs for tags like v1.0.0, and only after the build/test steps above succeed.
-      # Creates a DRAFT release. Publishing it is what triggers the NuGet publish workflow.
       - name: Create draft GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -58,5 +58,14 @@ jobs:
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             echo "Release ${GITHUB_REF_NAME} already exists."
           else
-            gh release create "${GITHUB_REF_NAME}" --draft --generate-notes
+            previous=$(git describe --tags --match "v*" --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+
+            if [ -n "$previous" ]; then
+              notes=$(git log "$previous..${GITHUB_REF_NAME}" --pretty=format:"- %s")
+              notes+=$'\n\n'"**Full Changelog**: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${previous}...${GITHUB_REF_NAME}"
+            else
+              notes=$(git log "${GITHUB_REF_NAME}" --pretty=format:"- %s")
+            fi
+
+            gh release create "${GITHUB_REF_NAME}" --draft --notes "$notes"
           fi
