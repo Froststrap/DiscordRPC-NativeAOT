@@ -227,14 +227,8 @@ namespace DiscordRPC
         /// <returns>True if the URL is valid</returns>
         internal static bool ValidateUrl(string url)
         {
-            if (string.IsNullOrEmpty(url))
-                return true;
-
-            //Check if the URL is valid
-            if (!Uri.TryCreate(url, UriKind.Absolute, out _))
-                return false;
-
-            return true;
+            return string.IsNullOrEmpty(url) ||
+                   Uri.TryCreate(url, UriKind.Absolute, out _);
         }
 
         /// <summary>

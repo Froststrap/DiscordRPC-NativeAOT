@@ -252,23 +252,6 @@ namespace DiscordRPC.RPC
         }
 
         /// <summary>
-        /// Dequeues a single message from the event stack. Returns null if none are available.
-        /// </summary>
-        /// <returns></returns>
-        internal IMessage DequeueMessage()
-        {
-            //Logger.Trace("Deque Message");
-            lock (l_rxqueue)
-            {
-                //We have nothing, so just return null.
-                if (_rxqueue.Count == 0) return null;
-
-                //Get the value and remove it from the list at the same time
-                return _rxqueue.Dequeue();
-            }
-        }
-
-        /// <summary>
         /// Dequeues all messages from the event stack. 
         /// </summary>
         /// <returns></returns>

@@ -27,11 +27,8 @@ namespace DiscordRPC
         /// <returns>Returns a new timestamp with given duration.</returns>
         public static Timestamps FromTimeSpan(TimeSpan timespan)
         {
-            return new Timestamps()
-            {
-                Start = DateTime.UtcNow,
-                End = DateTime.UtcNow + timespan
-            };
+            var now = DateTime.UtcNow;
+            return new Timestamps(now, now + timespan);
         }
 
         /// <summary>
@@ -49,11 +46,7 @@ namespace DiscordRPC
         /// <summary>
         /// Creates a empty timestamp object
         /// </summary>
-        public Timestamps()
-        {
-            Start = null;
-            End = null;
-        }
+        public Timestamps() { }
 
         /// <summary>
         /// Creates a timestamp with the set start time
@@ -62,7 +55,6 @@ namespace DiscordRPC
         public Timestamps(DateTime start)
         {
             Start = start;
-            End = null;
         }
 
         /// <summary>
