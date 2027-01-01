@@ -67,13 +67,6 @@ namespace DiscordRPC.RPC
         private RpcState _state;
         private readonly object l_states = new object();
 
-        /// <summary>
-        /// The configuration received by the Ready
-        /// </summary>
-        public Configuration Configuration { get { Configuration tmp = null; lock (l_config) tmp = _configuration; return tmp; } }
-        private Configuration _configuration = null;
-        private readonly object l_config = new object();
-
         private volatile bool aborting = false;
         private volatile bool shutdown = false;
 
@@ -140,7 +133,7 @@ namespace DiscordRPC.RPC
 
             delay = new BackoffDelay(500, 60 * 1000);
             _maxRtQueueSize = maxRtQueueSize;
-            _rtqueue = new Queue<ICommand>((int)_maxRtQueueSize + 1);
+            _rtqueue = new Queue<ICommand>();
 
             _maxRxQueueSize = maxRxQueueSize;
             _rxqueue = new Queue<IMessage>((int)_maxRxQueueSize + 1);
@@ -563,11 +556,7 @@ namespace DiscordRPC.RPC
 
                     //Prepare the object
                     ReadyMessage ready = response.GetObject<ReadyMessage>();
-                    lock (l_config)
-                    {
-                        _configuration = ready.Configuration;
-                        ready.User.SetConfiguration(_configuration);
-                    }
+                    ready.User.SetConfiguration(ready.Configuration);
 
                     //Enqueue the message
                     SetConnectionState(RpcState.Connected);
@@ -680,18 +669,15 @@ namespace DiscordRPC.RPC
                 Logger.Warning("We have been told to write a queue but we have also been aborted.");
 
             //Prepare some variables we will clone into with locks
-            bool needsWriting = true;
-            ICommand item = null;
-
             //Continue looping until we dont need anymore messages
-            while (needsWriting && namedPipe.IsConnected)
+            while (namedPipe.IsConnected)
             {
+                ICommand item;
+
                 lock (l_rtqueue)
                 {
-                    //Pull the value and update our writing needs
                     // If we have nothing to write, exit the loop
-                    needsWriting = _rtqueue.Count > 0;
-                    if (!needsWriting) break;
+                    if (_rtqueue.Count == 0) break;
 
                     //Peek at the item
                     item = _rtqueue.Peek();
