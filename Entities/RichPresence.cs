@@ -548,7 +548,12 @@ namespace DiscordRPC
                 DetailsUrl = this._detailsUrl != null ? _detailsUrl.Clone() as string : null,
                 Type = this.Type,
                 StatusDisplay = this.StatusDisplay,
-                Buttons = !HasButtons() ? null : this.Buttons.Clone() as Button[],
+                Buttons = !HasButtons() ? null : Array.ConvertAll(Buttons, button =>
+                    button == null ? null : new Button
+                    {
+                        Label = button.Label,
+                        Url = button.Url
+                    }),
 
 #pragma warning disable CS0618 // Type or member is obsolete
                 Secrets = !HasSecrets() ? null : new Secrets
