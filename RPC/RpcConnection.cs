@@ -32,11 +32,6 @@ namespace DiscordRPC.RPC
         private const int ForcedShutdownWait = 1000;
 
         /// <summary>
-        /// Should we send a null presence on the fairwells?
-        /// </summary>
-        private static readonly bool CLEAR_ON_SHUTDOWN = true;
-
-        /// <summary>
         /// The logger used by the RPC connection
         /// </summary>
         public ILogger Logger
@@ -946,7 +941,7 @@ namespace DiscordRPC.RPC
                 if (aborting || shutdown) return;
 
                 _rtqueue.Clear();
-                if (CLEAR_ON_SHUTDOWN) _rtqueue.Enqueue(new PresenceCommand() { PID = processID, Presence = null });
+                _rtqueue.Enqueue(new PresenceCommand() { PID = processID, Presence = null });
                 _rtqueue.Enqueue(new CloseCommand());
                 shutdown = true;
             }
