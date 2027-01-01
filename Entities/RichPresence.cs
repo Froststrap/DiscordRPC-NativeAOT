@@ -568,7 +568,6 @@ namespace DiscordRPC
 #pragma warning disable CS0618 // Type or member is obsolete
                 Secrets = !HasSecrets() ? null : new Secrets
                 {
-                    //MatchSecret = this.Secrets.MatchSecret?.Clone() as string,
                     Join = this.Secrets.Join,
                     SpectateSecret = this.Secrets.SpectateSecret
                 },

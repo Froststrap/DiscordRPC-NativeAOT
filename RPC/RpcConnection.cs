@@ -128,9 +128,6 @@ namespace DiscordRPC.RPC
                 managed.Updated = SignalQueue;
             this.ShutdownOnly = true;
 
-            //Assign a default logger
-            Logger = new ConsoleLogger();
-
             delay = new BackoffDelay(500, 60 * 1000);
             _maxRtQueueSize = maxRtQueueSize;
             _rtqueue = new Queue<ICommand>();
@@ -683,6 +680,14 @@ namespace DiscordRPC.RPC
                     item = _rtqueue.Peek();
                 }
 
+                if (item is CloseCommand)
+                {
+                    SendHandwave();
+                    Logger.Trace("Handwave sent, ending queue processing.");
+                    DequeueCommand(item);
+                    return;
+                }
+
                 //Prepare the payload
                 IPayload payload;
 
@@ -704,60 +709,44 @@ namespace DiscordRPC.RPC
 
                 //Prepare the frame
                 PipeFrame frame = new PipeFrame();
-                if (item is CloseCommand)
+                if (aborting)
                 {
-                    //We have been sent a close frame. We better just send a handwave
-                    //Send it off to the server
-                    SendHandwave();
-
-                    //Queue the item
-                    Logger.Trace("Handwave sent, ending queue processing.");
+                    //We are aborting, so just dequeue the message and dont bother sending it
+                    Logger.Warning("- skipping frame because of abort.");
                     DequeueCommand(item);
-
-                    //Stop sending any more messages
-                    return;
                 }
                 else
                 {
-                    if (aborting)
+                    //Prepare the frame. A payload that can't be serialized will never succeed, so drop it rather than
+                    // letting the exception drop the connection: the command would stay at the head of the queue and
+                    // every reconnect would fail on it again, blocking everything queued behind it forever.
+                    try
                     {
-                        //We are aborting, so just dequeue the message and dont bother sending it
-                        Logger.Warning("- skipping frame because of abort.");
+                        frame.SetObject(Opcode.Frame, payload);
+                    }
+                    catch (Exception e) when (e is InvalidOperationException or NotSupportedException or JsonException)
+                    {
+                        Logger.Error("Dropping a {0} command that could not be serialized: {1}", payload.Command, e.Message);
+                        DequeueCommand(item);
+                        continue;
+                    }
+
+                    //Write it and if it wrote perfectly fine, we will dequeue it
+                    Logger.Trace("Sending payload: {0}", payload.Command);
+#if DEBUG
+                    Logger.Trace("\t- Frame: {0}", frame.Message);
+#endif
+                    if (namedPipe.WriteFrame(frame))
+                    {
+                        //We sent it, so now dequeue it
+                        Logger.Trace("Sent Successfully.");
                         DequeueCommand(item);
                     }
                     else
                     {
-                        //Prepare the frame. A payload that can't be serialized will never succeed, so drop it rather than
-                        // letting the exception drop the connection: the command would stay at the head of the queue and
-                        // every reconnect would fail on it again, blocking everything queued behind it forever.
-                        try
-                        {
-                            frame.SetObject(Opcode.Frame, payload);
-                        }
-                        catch (Exception e) when (e is InvalidOperationException or NotSupportedException or JsonException)
-                        {
-                            Logger.Error("Dropping a {0} command that could not be serialized: {1}", payload.Command, e.Message);
-                            DequeueCommand(item);
-                            continue;
-                        }
-
-                        //Write it and if it wrote perfectly fine, we will dequeue it
-                        Logger.Trace("Sending payload: {0}", payload.Command);
-#if DEBUG
-                        Logger.Trace("\t- Frame: {0}", frame.Message);
-#endif
-                        if (namedPipe.WriteFrame(frame))
-                        {
-                            //We sent it, so now dequeue it
-                            Logger.Trace("Sent Successfully.");
-                            DequeueCommand(item);
-                        }
-                        else
-                        {
-                            //Something went wrong, so just giveup and wait for the next time around.
-                            Logger.Warning("Something went wrong during writing!");
-                            return;
-                        }
+                        //Something went wrong, so just giveup and wait for the next time around.
+                        Logger.Warning("Something went wrong during writing!");
+                        return;
                     }
                 }
             }
