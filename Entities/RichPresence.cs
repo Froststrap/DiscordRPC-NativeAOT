@@ -334,7 +334,7 @@ namespace DiscordRPC
             presence.StatusDisplay = StatusDisplay;
 
             presence.Party = !HasParty() ? Party : null;
-            presence.Secrets = !HasSecrets() ? Secrets : null;
+            presence.Secrets = HasSecrets() ? Secrets : null;
 
             if (HasAssets())
             {
