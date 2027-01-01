@@ -243,11 +243,16 @@ namespace DiscordRPC
             //Subscribe to its event
             connection.OnRpcMessage += (sender, msg) =>
             {
-                if (OnRpcMessage != null)
-                    OnRpcMessage.Invoke(this, msg);
-
-                if (AutoEvents)
-                    ProcessMessage(msg);
+                try
+                {
+                    if (OnRpcMessage != null)
+                        OnRpcMessage.Invoke(this, msg);
+                }
+                finally
+                {
+                    if (AutoEvents)
+                        ProcessMessage(msg);
+                }
             };
         }
 
