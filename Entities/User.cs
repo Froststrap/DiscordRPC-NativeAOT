@@ -328,7 +328,8 @@ namespace DiscordRPC
         /// <param name="configuration">The configuration received by the OnReady event.</param>
         internal void SetConfiguration(Configuration configuration)
         {
-            this.CdnEndpoint = configuration.CdnHost;
+            if (!string.IsNullOrWhiteSpace(configuration?.CdnHost))
+                CdnEndpoint = configuration.CdnHost;
         }
 
         /// <summary>

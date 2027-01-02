@@ -215,6 +215,9 @@ namespace DiscordRPC.RPC
         /// <param name="message">The message to add</param>
         private void EnqueueMessage(IMessage message)
         {
+            if (message == null)
+                return;
+
             //Invoke the message
             try
             {
@@ -639,7 +642,10 @@ namespace DiscordRPC.RPC
 
                 case ServerEvent.ActivityJoinRequest:
                     var request = response.GetObject<JoinRequestMessage>();
-                    EnqueueMessage(request);
+
+                    if (request?.User != null)
+                        EnqueueMessage(request);
+
                     break;
 
                 //Unknown dispatch event received. We should just ignore it.

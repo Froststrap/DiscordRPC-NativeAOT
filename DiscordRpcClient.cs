@@ -221,8 +221,8 @@ namespace DiscordRPC
         public DiscordRpcClient(string applicationID, int pipe = -1, ILogger logger = null, bool autoEvents = true, INamedPipeClient client = null)
         {
             //Make sure appID is NOT null.
-            if (string.IsNullOrEmpty(applicationID))
-                throw new ArgumentNullException("applicationID");
+            if (string.IsNullOrWhiteSpace(applicationID))
+                throw new ArgumentNullException(nameof(applicationID));
 
             //Store the properties
             ApplicationID = applicationID.Trim();
