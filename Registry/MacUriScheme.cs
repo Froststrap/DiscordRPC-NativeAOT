@@ -46,10 +46,18 @@ namespace DiscordRPC.Registry
 
             //get the folder ready
             bool registered = false;
+            string home = Environment.GetEnvironmentVariable("HOME");
+
+            if (string.IsNullOrWhiteSpace(home))
+            {
+                logger.Error("The HOME environment variable is missing.");
+                return false;
+            }
+
             foreach (var folder in DiscordClientFolders)
             {
                 string discordDirectory = Path.Combine(
-                    Environment.GetEnvironmentVariable("HOME"),
+                    home,
                     "Library/Application Support/",
                     folder
                 );
