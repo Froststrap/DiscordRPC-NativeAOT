@@ -70,7 +70,12 @@ namespace DiscordRPC.IO
         /// Gets a string based of the data
         /// </summary>
         /// <returns></returns>
-        private string GetMessage() { return MessageEncoding.GetString(Data); }
+        private string GetMessage()
+        {
+            return Data == null
+                ? string.Empty
+                : MessageEncoding.GetString(Data);
+        }
 
         /// <summary>
         /// Serializes the object into json string then encodes it into <see cref="Data"/>.
