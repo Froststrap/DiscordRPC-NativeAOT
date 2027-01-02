@@ -378,7 +378,7 @@ namespace DiscordRPC.RPC
                                     //We have been told by discord to close, so we will consider it an abort
                                     case Opcode.Close:
 
-                                        ClosePayload close = frame.GetObject<ClosePayload>();
+                                        ClosePayload close = frame.GetObject<ClosePayload>() ?? new ClosePayload();
                                         Logger.Warning("We have been told to terminate by discord: ({0}) {1}", close.Code, close.Reason);
                                         closeReceived = true;
                                         EnqueueMessage(new CloseMessage() { Code = close.Code, Reason = close.Reason });
