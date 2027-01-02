@@ -21,13 +21,22 @@ namespace DiscordRPC.Message
         {
             switch (evt)
             {
-                default:
                 case ServerEvent.ActivityJoin:
                     Event = EventType.Join;
                     break;
 
                 case ServerEvent.ActivityJoinRequest:
                     Event = EventType.JoinRequest;
+                    break;
+
+#pragma warning disable CS0618
+                case ServerEvent.ActivitySpectate:
+                    Event = EventType.Spectate;
+                    break;
+#pragma warning restore CS0618
+
+                default:
+                    Event = EventType.None;
                     break;
             }
         }
