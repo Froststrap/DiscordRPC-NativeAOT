@@ -24,7 +24,7 @@ namespace DiscordRPC.Registry
         {
             //Prepare our location
             string location = info.ExecutablePath;
-            if (location == null)
+            if (string.IsNullOrWhiteSpace(location))
             {
                 logger.Error("Failed to register application because the location was null.");
                 return false;
@@ -34,7 +34,7 @@ namespace DiscordRPC.Registry
             string schemePath = $"discord-{info.ApplicationID}";
             string friendlyName = $"Run game {info.ApplicationID} protocol";
             string defaultIcon = location;
-            string command = location;
+            string command = $"\"{location}\"";
 
             //We have a steam ID, so attempt to replace the command with a steam command
             if (info.UsingSteamApp)
