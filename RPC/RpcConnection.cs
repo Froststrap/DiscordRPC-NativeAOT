@@ -40,8 +40,10 @@ namespace DiscordRPC.RPC
             set
             {
                 _logger = value;
-                if (namedPipe != null)
-                    namedPipe.Logger = value;
+                var pipe = namedPipe;
+
+                if (pipe != null)
+                    pipe.Logger = value;
             }
         }
         private ILogger _logger;
