@@ -487,7 +487,14 @@ namespace DiscordRPC.RPC
                 {
                     //Disconnect from the pipe because something bad has happened. An exception has been thrown or the main read loop has terminated.
 
-                    namedPipe?.Close();
+                    try
+                    {
+                        namedPipe?.Close();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Error("Failed to close IPC pipe: {0}", ex.Message);
+                    }
 
                     //Update our state
                     bool wasConnected = State == RpcState.Connected;
