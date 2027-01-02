@@ -157,25 +157,25 @@ namespace DiscordRPC.RPC
             if (Logger.Level <= LogLevel.Trace)
                 Logger.Trace("Enqueue Command: {0}", command.GetType().FullName);
 
-            //Enqueue the set presence argument
+            bool dropped;
+
             lock (_sendQueueLock)
             {
-                //We cannot add anything else if we are aborting or shutting down.
-                if (aborting || shutdown) return;
+                if (aborting || shutdown)
+                    return;
 
-                //If we are too big drop the last element
-                if (_sendQueue.Count == _maxRtQueueSize)
-                {
-                    Logger.Error("Too many enqueued commands, dropping oldest one. Maybe you are pushing new presences to fast?");
+                dropped = _sendQueue.Count == _maxRtQueueSize;
+
+                if (dropped)
                     _sendQueue.Dequeue();
-                }
 
-                //Enqueue the message
                 _sendQueue.Enqueue(command);
             }
 
-            //Wake the connection up so the command is sent now, rather than at the next poll
             SignalQueue();
+
+            if (dropped)
+                Logger.Error("Too many enqueued commands, dropping oldest one.");
         }
 
         /// <summary>
@@ -242,6 +242,7 @@ namespace DiscordRPC.RPC
             //Large queue sizes should keep the queue in check
             if (Logger.Level <= LogLevel.Trace)
                 Logger.Trace("Enqueue Message: {0}", message.Type);
+
             lock (_receiveQueueLock)
             {
                 //If we are too big drop the last element
