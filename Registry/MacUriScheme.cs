@@ -45,6 +45,7 @@ namespace DiscordRPC.Registry
             else logger.Warning("This library does not fully support MacOS URI Scheme Registration.");
 
             //get the folder ready
+            bool registered = false;
             foreach (var folder in DiscordClientFolders)
             {
                 string discordDirectory = Path.Combine(
@@ -57,6 +58,7 @@ namespace DiscordRPC.Registry
                 {
                     logger.Trace("Discord client folder exists: {0}", discordDirectory);
                     RegisterSchemeForClient(discordDirectory, info.ApplicationID, command);
+                    registered = true;
                 }
                 else
                 {
@@ -64,7 +66,7 @@ namespace DiscordRPC.Registry
                 }
             }
 
-            return true;
+            return registered;
         }
 
         private void RegisterSchemeForClient(string discordDirectory, string appId, string command)
