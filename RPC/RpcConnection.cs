@@ -904,8 +904,16 @@ namespace DiscordRPC.RPC
                     IsBackground = true
                 };
 
-                thread.Start();
-                return true;
+                try
+                {
+                    thread.Start();
+                    return true;
+                }
+                catch
+                {
+                    thread = null;
+                    throw;
+                }
             }
         }
 
@@ -920,6 +928,7 @@ namespace DiscordRPC.RPC
                 bool disposeResources;
                 lock (_stateLock)
                 {
+                    _state = RpcState.Disconnected;
                     thread = null;
                     disposeResources = _disposed;
                 }
