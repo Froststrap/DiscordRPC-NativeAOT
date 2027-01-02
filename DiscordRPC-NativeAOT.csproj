@@ -14,7 +14,7 @@
 
     <!-- NuGet -->
     <PackageId>Froststrap.DiscordRPC</PackageId>
-    <Version>1.3.5</Version>
+    <Version>1.3.6</Version>
     <Authors>Froststrap; Invra; bloxxy07</Authors>
     <Company>Froststrap</Company>
     <Copyright>Copyright (c) Lachee, Froststrap</Copyright>
