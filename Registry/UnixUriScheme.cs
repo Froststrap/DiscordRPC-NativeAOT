@@ -25,11 +25,20 @@ namespace DiscordRPC.Registry
         /// <inheritdoc/>
         public bool Register(SchemeInfo info)
         {
-            var home = Environment.GetEnvironmentVariable("HOME");
-            if (string.IsNullOrEmpty(home))
+            string dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+
+            if (string.IsNullOrWhiteSpace(dataHome) ||
+                !Path.IsPathFullyQualified(dataHome))
             {
-                logger.Error("Failed to register because the HOME variable was not set.");
-                return false;
+                string home = Environment.GetEnvironmentVariable("HOME");
+
+                if (string.IsNullOrWhiteSpace(home))
+                {
+                    logger.Error("Could not determine the user data directory.");
+                    return false;
+                }
+
+                dataHome = Path.Combine(home, ".local", "share");
             }
 
             string exe = info.ExecutablePath;
@@ -67,7 +76,7 @@ MimeType=x-scheme-handler/discord-{2}";
 
             //Prepare the path
             string filename = $"/discord-{info.ApplicationID}.desktop";
-            string filepath = home + "/.local/share/applications";
+            string filepath = Path.Combine(dataHome, "applications");
             var directory = Directory.CreateDirectory(filepath);
             if (!directory.Exists)
             {
