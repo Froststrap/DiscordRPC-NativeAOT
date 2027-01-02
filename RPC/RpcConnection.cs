@@ -534,6 +534,13 @@ namespace DiscordRPC.RPC
 
                 //Create the event object and push it to the queue
                 ErrorMessage err = response.GetObject<ErrorMessage>();
+
+                if (err == null)
+                {
+                    Logger.Warning("Invalid ERROR payload received.");
+                    return;
+                }
+
                 Logger.Error("Server responded with an error message: ({0}) {1}", err.Code.ToString(), err.Message);
 
                 //Enqueue the message and then end
