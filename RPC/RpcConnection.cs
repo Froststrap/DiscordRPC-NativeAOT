@@ -60,12 +60,12 @@ namespace DiscordRPC.RPC
         {
             get
             {
-                lock (l_states)
+                lock (_stateLock)
                     return _state;
             }
         }
         private RpcState _state;
-        private readonly object l_states = new object();
+        private readonly object _stateLock = new object();
 
         private volatile bool aborting = false;
         private volatile bool shutdown = false;
@@ -97,13 +97,13 @@ namespace DiscordRPC.RPC
 
         private int targetPipe;                             //The pipe to target. Leave as -1 for any available pipe.
 
-        private readonly object l_rtqueue = new object();   //Lock for the send queue
+        private readonly object _sendQueueLock = new object();   //Lock for the send queue
         private readonly uint _maxRtQueueSize;
-        private Queue<ICommand> _rtqueue;                   //The send queue
+        private Queue<ICommand> _sendQueue;                   //The send queue
 
-        private readonly object l_rxqueue = new object();   //Lock for the receive queue
+        private readonly object _receiveQueueLock = new object();   //Lock for the receive queue
         private readonly uint _maxRxQueueSize;              //The max size of the RX queue
-        private Queue<IMessage> _rxqueue;                   //The receive queue
+        private Queue<IMessage> _receiveQueue;                   //The receive queue
 
         private AutoResetEvent queueUpdatedEvent = new AutoResetEvent(false);
         private BackoffDelay delay;                     //The backoff delay before reconnecting.
@@ -130,10 +130,10 @@ namespace DiscordRPC.RPC
 
             delay = new BackoffDelay(500, 60 * 1000);
             _maxRtQueueSize = maxRtQueueSize;
-            _rtqueue = new Queue<ICommand>();
+            _sendQueue = new Queue<ICommand>();
 
             _maxRxQueueSize = maxRxQueueSize;
-            _rxqueue = new Queue<IMessage>();
+            _receiveQueue = new Queue<IMessage>();
 
             nonce = 0;
         }
@@ -156,20 +156,20 @@ namespace DiscordRPC.RPC
                 Logger.Trace("Enqueue Command: {0}", command.GetType().FullName);
 
             //Enqueue the set presence argument
-            lock (l_rtqueue)
+            lock (_sendQueueLock)
             {
                 //We cannot add anything else if we are aborting or shutting down.
                 if (aborting || shutdown) return;
 
                 //If we are too big drop the last element
-                if (_rtqueue.Count == _maxRtQueueSize)
+                if (_sendQueue.Count == _maxRtQueueSize)
                 {
                     Logger.Error("Too many enqueued commands, dropping oldest one. Maybe you are pushing new presences to fast?");
-                    _rtqueue.Dequeue();
+                    _sendQueue.Dequeue();
                 }
 
                 //Enqueue the message
-                _rtqueue.Enqueue(command);
+                _sendQueue.Enqueue(command);
             }
 
             //Wake the connection up so the command is sent now, rather than at the next poll
@@ -181,18 +181,18 @@ namespace DiscordRPC.RPC
         /// </summary>
         internal void DiscardStateCommands()
         {
-            lock (l_rtqueue)
+            lock (_sendQueueLock)
             {
                 if (aborting || shutdown) return;
 
-                int count = _rtqueue.Count;
+                int count = _sendQueue.Count;
 
                 for (int i = 0; i < count; i++)
                 {
-                    ICommand command = _rtqueue.Dequeue();
+                    ICommand command = _sendQueue.Dequeue();
 
                     if (command is not PresenceCommand && command is not SubscribeCommand)
-                        _rtqueue.Enqueue(command);
+                        _sendQueue.Enqueue(command);
                 }
             }
         }
@@ -202,10 +202,10 @@ namespace DiscordRPC.RPC
         /// </summary>
         private void DequeueCommand(ICommand command)
         {
-            lock (l_rtqueue)
+            lock (_sendQueueLock)
             {
-                if (_rtqueue.Count > 0 && ReferenceEquals(_rtqueue.Peek(), command))
-                    _rtqueue.Dequeue();
+                if (_sendQueue.Count > 0 && ReferenceEquals(_sendQueue.Peek(), command))
+                    _sendQueue.Dequeue();
             }
         }
 
@@ -237,17 +237,17 @@ namespace DiscordRPC.RPC
             //Large queue sizes should keep the queue in check
             if (Logger.Level <= LogLevel.Trace)
                 Logger.Trace("Enqueue Message: {0}", message.Type);
-            lock (l_rxqueue)
+            lock (_receiveQueueLock)
             {
                 //If we are too big drop the last element
-                if (_rxqueue.Count == _maxRxQueueSize)
+                if (_receiveQueue.Count == _maxRxQueueSize)
                 {
                     Logger.Warning("Too many enqueued messages, dropping oldest one.");
-                    _rxqueue.Dequeue();
+                    _receiveQueue.Dequeue();
                 }
 
                 //Enqueue the message
-                _rxqueue.Enqueue(message);
+                _receiveQueue.Enqueue(message);
             }
         }
 
@@ -258,13 +258,13 @@ namespace DiscordRPC.RPC
         internal IMessage[] DequeueMessages()
         {
             //Logger.Trace("Deque Multiple Messages");
-            lock (l_rxqueue)
+            lock (_receiveQueueLock)
             {
                 //Copy the messages into an array
-                IMessage[] messages = _rxqueue.ToArray();
+                IMessage[] messages = _receiveQueue.ToArray();
 
                 //Clear the entire queue
-                _rxqueue.Clear();
+                _receiveQueue.Clear();
 
                 //return the array
                 return messages;
@@ -671,13 +671,13 @@ namespace DiscordRPC.RPC
             {
                 ICommand item;
 
-                lock (l_rtqueue)
+                lock (_sendQueueLock)
                 {
                     // If we have nothing to write, exit the loop
-                    if (_rtqueue.Count == 0) break;
+                    if (_sendQueue.Count == 0) break;
 
                     //Peek at the item
-                    item = _rtqueue.Peek();
+                    item = _sendQueue.Peek();
                 }
 
                 if (item is CloseCommand)
@@ -820,7 +820,7 @@ namespace DiscordRPC.RPC
         {
             Thread previous;
 
-            lock (l_states)
+            lock (_stateLock)
             {
                 if (_disposed)
                     return false;
@@ -838,7 +838,7 @@ namespace DiscordRPC.RPC
                     return false;
             }
 
-            lock (l_states)
+            lock (_stateLock)
             {
                 if (_disposed || thread != null ||
                     _state != RpcState.Disconnected)
@@ -846,11 +846,11 @@ namespace DiscordRPC.RPC
 
                 if (aborting || shutdown)
                 {
-                    lock (l_rtqueue)
-                        _rtqueue.Clear();
+                    lock (_sendQueueLock)
+                        _sendQueue.Clear();
 
-                    lock (l_rxqueue)
-                        _rxqueue.Clear();
+                    lock (_receiveQueueLock)
+                        _receiveQueue.Clear();
                 }
 
                 aborting = false;
@@ -877,7 +877,7 @@ namespace DiscordRPC.RPC
             finally
             {
                 bool disposeResources;
-                lock (l_states)
+                lock (_stateLock)
                 {
                     thread = null;
                     disposeResources = _disposed;
@@ -889,14 +889,14 @@ namespace DiscordRPC.RPC
         }
 
         /// <summary>
-        /// Sets the current state of the pipe, locking the l_states object for thread safety.
+        /// Sets the current state of the pipe, locking the _stateLock object for thread safety.
         /// </summary>
         /// <param name="state">The state to set it too.</param>
         private void SetConnectionState(RpcState state)
         {
             if (Logger.Level <= LogLevel.Trace)
                 Logger.Trace("Setting the connection state to {0}", state.ToString().ToUpperInvariant());
-            lock (l_states)
+            lock (_stateLock)
             {
                 _state = state;
             }
@@ -911,13 +911,13 @@ namespace DiscordRPC.RPC
             Logger.Trace("Initiated shutdown procedure");
 
             //Clear the commands and enqueue the close before notifying the connection thread
-            lock (l_rtqueue)
+            lock (_sendQueueLock)
             {
                 if (aborting || shutdown) return;
 
-                _rtqueue.Clear();
-                _rtqueue.Enqueue(new PresenceCommand() { PID = processID, Presence = null });
-                _rtqueue.Enqueue(new CloseCommand());
+                _sendQueue.Clear();
+                _sendQueue.Enqueue(new PresenceCommand() { PID = processID, Presence = null });
+                _sendQueue.Enqueue(new CloseCommand());
                 shutdown = true;
             }
 
@@ -965,7 +965,7 @@ namespace DiscordRPC.RPC
             INamedPipeClient pipe;
             bool disposeResources;
 
-            lock (l_states)
+            lock (_stateLock)
             {
                 if (_disposed)
                     return;
@@ -1003,7 +1003,7 @@ namespace DiscordRPC.RPC
 
         private void SignalQueue()
         {
-            lock (l_states)
+            lock (_stateLock)
             {
                 queueUpdatedEvent?.Set();
             }
@@ -1014,7 +1014,7 @@ namespace DiscordRPC.RPC
             INamedPipeClient pipe;
             AutoResetEvent updatedEvent;
 
-            lock (l_states)
+            lock (_stateLock)
             {
                 if (_resourcesDisposed)
                     return;

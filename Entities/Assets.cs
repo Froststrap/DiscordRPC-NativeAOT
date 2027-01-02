@@ -1,5 +1,4 @@
 using DiscordRPC.Exceptions;
-using DiscordRPC.Helper;
 using System.Text.Json.Serialization;
 using System;
 
@@ -22,19 +21,19 @@ namespace DiscordRPC
         [JsonPropertyName("large_image")]
         public string LargeImageKey
         {
-            get { return _largeimagekey; }
+            get { return _largeImageKey; }
             set
             {
                 if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 256))
                     throw new StringOutOfRangeException(256);
 
-                _largeimagekey = validatedValue;
+                _largeImageKey = validatedValue;
 
                 //Reset the large image ID
                 LargeImageID = null;
             }
         }
-        private string _largeimagekey;
+        private string _largeImageKey;
 
         /// <summary>
         /// The tooltip for the large square image. For example, "Summoners Rift" or "Horizon Lunar Colony".
@@ -43,16 +42,16 @@ namespace DiscordRPC
         [JsonPropertyName("large_text")]
         public string LargeImageText
         {
-            get { return _largeimagetext; }
+            get { return _largeImageText; }
             set
             {
                 if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 128))
                     throw new StringOutOfRangeException(128);
 
-                _largeimagetext = validatedValue;
+                _largeImageText = validatedValue;
             }
         }
-        private string _largeimagetext;
+        private string _largeImageText;
 
         /// <summary>
         /// URL that is linked to when clicking on the large image in the activity card.
@@ -61,7 +60,7 @@ namespace DiscordRPC
         [JsonPropertyName("large_url")]
         public string LargeImageUrl
         {
-            get { return _largeimageurl; }
+            get { return _largeImageUrl; }
             set
             {
                 if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 256))
@@ -70,10 +69,10 @@ namespace DiscordRPC
                 if (!BaseRichPresence.ValidateUrl(validatedValue))
                     throw new ArgumentException("Url must be a valid URI");
 
-                _largeimageurl = validatedValue;
+                _largeImageUrl = validatedValue;
             }
         }
-        private string _largeimageurl;
+        private string _largeImageUrl;
 
         /// <summary>
         /// The ID of the large image. This is only set after Update Presence and will automatically become null when <see cref="LargeImageKey"/> is changed.
@@ -97,19 +96,19 @@ namespace DiscordRPC
         [JsonPropertyName("small_image")]
         public string SmallImageKey
         {
-            get { return _smallimagekey; }
+            get { return _smallImageKey; }
             set
             {
                 if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 256))
                     throw new StringOutOfRangeException(256);
 
-                _smallimagekey = validatedValue;
+                _smallImageKey = validatedValue;
 
                 //Reset the small image id
                 SmallImageID = null;
             }
         }
-        private string _smallimagekey;
+        private string _smallImageKey;
 
         /// <summary>
         /// The tooltip for the small circle image. For example, "LvL 6" or "Ultimate 85%".
@@ -118,16 +117,16 @@ namespace DiscordRPC
         [JsonPropertyName("small_text")]
         public string SmallImageText
         {
-            get { return _smallimagetext; }
+            get { return _smallImageText; }
             set
             {
                 if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 128))
                     throw new StringOutOfRangeException(128);
 
-                _smallimagetext = validatedValue;
+                _smallImageText = validatedValue;
             }
         }
-        private string _smallimagetext;
+        private string _smallImageText;
 
         /// <summary>
         /// URL that is linked to when clicking on the small image in the activity card.
@@ -136,7 +135,7 @@ namespace DiscordRPC
         [JsonPropertyName("small_url")]
         public string SmallImageUrl
         {
-            get { return _smallimageurl; }
+            get { return _smallImageUrl; }
             set
             {
                 if (!BaseRichPresence.ValidateString(value, out string validatedValue, false, 256))
@@ -145,10 +144,10 @@ namespace DiscordRPC
                 if (!BaseRichPresence.ValidateUrl(validatedValue))
                     throw new ArgumentException("Url must be a valid URI");
 
-                _smallimageurl = validatedValue;
+                _smallImageUrl = validatedValue;
             }
         }
-        private string _smallimageurl;
+        private string _smallImageUrl;
 
         /// <summary>
         /// The ID of the small image. This is only set after Update Presence and will automatically become null when <see cref="SmallImageKey"/> is changed.
@@ -173,13 +172,13 @@ namespace DiscordRPC
             //Guard against Discord sending null assets in presence updates
             if (other == null)
             {
-                _smallimagetext = null;
-                _smallimageurl = null;
-                _largeimagetext = null;
-                _largeimageurl = null;
+                _smallImageText = null;
+                _smallImageUrl = null;
+                _largeImageText = null;
+                _largeImageUrl = null;
 
-                _largeimagekey = null;
-                _smallimagekey = null;
+                _largeImageKey = null;
+                _smallImageKey = null;
 
                 LargeImageID = null;
                 SmallImageID = null;
@@ -191,13 +190,13 @@ namespace DiscordRPC
             }
 
             //Copy over the names
-            _smallimagetext = other._smallimagetext;
-            _smallimageurl = other._smallimageurl;
-            _largeimagetext = other._largeimagetext;
-            _largeimageurl = other._largeimageurl;
+            _smallImageText = other._smallImageText;
+            _smallImageUrl = other._smallImageUrl;
+            _largeImageText = other._largeImageText;
+            _largeImageUrl = other._largeImageUrl;
 
             //Convert the Large Key
-            string largeKey = other._largeimagekey ?? "";
+            string largeKey = other._largeImageKey ?? "";
             if (largeKey.StartsWith(EXTERNAL_KEY_PREFIX))
             {
                 IsLargeImageKeyExternal = true;
@@ -212,12 +211,12 @@ namespace DiscordRPC
             {
                 IsLargeImageKeyExternal = false;
                 LargeImageID = null;
-                _largeimagekey = largeKey;
+                _largeImageKey = largeKey;
             }
 
             //Convert the Small Key
             //  TODO: Make this a function
-            string smallKey = other._smallimagekey ?? "";
+            string smallKey = other._smallImageKey ?? "";
             if (smallKey.StartsWith(EXTERNAL_KEY_PREFIX))
             {
                 IsSmallImageKeyExternal = true;
@@ -232,7 +231,7 @@ namespace DiscordRPC
             {
                 IsSmallImageKeyExternal = false;
                 SmallImageID = null;
-                _smallimagekey = smallKey;
+                _smallImageKey = smallKey;
             }
         }
     }

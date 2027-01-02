@@ -1,9 +1,7 @@
 using System.Text.Json;
 using DiscordRPC.Helper;
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
 
 namespace DiscordRPC.IO
@@ -184,13 +182,14 @@ namespace DiscordRPC.IO
         /// <param name="stream"></param>
         public void WriteStream(Stream stream)
         {
-            byte[] buff = new byte[8 + Data.Length];
+            byte[] data = Data ?? Array.Empty<byte>();
+            byte[] buffer = new byte[8 + data.Length];
 
-            BitConverter.TryWriteBytes(buff.AsSpan(0, 4), (uint)Opcode);
-            BitConverter.TryWriteBytes(buff.AsSpan(4, 4), Length);
-            Data.CopyTo(buff, 8);
+            BitConverter.TryWriteBytes(buffer.AsSpan(0, 4), (uint)Opcode);
+            BitConverter.TryWriteBytes(buffer.AsSpan(4, 4), Length);
+            data.CopyTo(buffer, 8);
 
-            stream.Write(buff, 0, buff.Length);
+            stream.Write(buffer, 0, buffer.Length);
         }
 
         /// <summary>

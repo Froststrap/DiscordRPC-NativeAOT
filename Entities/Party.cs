@@ -1,4 +1,3 @@
-using DiscordRPC.Exceptions;
 using DiscordRPC.Helper;
 using System.Text.Json.Serialization;
 using System;

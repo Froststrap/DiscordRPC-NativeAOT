@@ -677,12 +677,6 @@ namespace DiscordRPC
         /// ID of the client
         /// </summary>
         [JsonPropertyName("application_id")]
-        public string ClientID { get; private set; }
-
-        /// <summary>
-        /// Name of the bot
-        /// </summary>
-        [JsonPropertyName("name")]
-        public new string Name { get; private set; }
+        public string ClientID { get; set; }
     }
 }
