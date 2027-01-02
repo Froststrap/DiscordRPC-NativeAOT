@@ -243,18 +243,20 @@ namespace DiscordRPC.RPC
             if (Logger.Level <= LogLevel.Trace)
                 Logger.Trace("Enqueue Message: {0}", message.Type);
 
+            bool dropped;
+
             lock (_receiveQueueLock)
             {
-                //If we are too big drop the last element
-                if (_receiveQueue.Count == _maxRxQueueSize)
-                {
-                    Logger.Warning("Too many enqueued messages, dropping oldest one.");
-                    _receiveQueue.Dequeue();
-                }
+                dropped = _receiveQueue.Count == _maxRxQueueSize;
 
-                //Enqueue the message
+                if (dropped)
+                    _receiveQueue.Dequeue();
+
                 _receiveQueue.Enqueue(message);
             }
+
+            if (dropped)
+                Logger.Warning("Too many enqueued messages, dropping oldest one.");
         }
 
         /// <summary>
