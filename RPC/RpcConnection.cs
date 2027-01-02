@@ -87,8 +87,8 @@ namespace DiscordRPC.RPC
 
         #region Privates
 
-        private string applicationID;                   //ID of the Discord APP
-        private int processID;                          //ID of the process to track
+        private readonly string applicationID;          //ID of the Discord APP
+        private readonly int processID;                 //ID of the process to track
 
         private long nonce;                             //Current command index
 
@@ -97,18 +97,18 @@ namespace DiscordRPC.RPC
         private bool _disposed;
         private bool _resourcesDisposed;
 
-        private int targetPipe;                             //The pipe to target. Leave as -1 for any available pipe.
+        private readonly int targetPipe;                 //The pipe to target. Leave as -1 for any available pipe.
 
         private readonly object _sendQueueLock = new object();   //Lock for the send queue
         private readonly uint _maxRtQueueSize;
-        private Queue<ICommand> _sendQueue;                   //The send queue
+        private readonly Queue<ICommand> _sendQueue;      //The send queue
 
         private readonly object _receiveQueueLock = new object();   //Lock for the receive queue
         private readonly uint _maxRxQueueSize;              //The max size of the RX queue
-        private Queue<IMessage> _receiveQueue;                   //The receive queue
+        private readonly Queue<IMessage> _receiveQueue;   //The receive queue
 
         private AutoResetEvent queueUpdatedEvent = new AutoResetEvent(false);
-        private BackoffDelay delay;                     //The backoff delay before reconnecting.
+        private readonly BackoffDelay delay;              //The backoff delay before reconnecting.
         #endregion
 
         /// <summary>

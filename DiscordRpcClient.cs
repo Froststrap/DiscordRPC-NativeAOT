@@ -83,7 +83,7 @@ namespace DiscordRPC
         /// </summary>
         public int TargetPipe { get; private set; }
 
-        private RpcConnection connection;
+        private readonly RpcConnection connection;
 
         /// <summary>
         /// The current presence that the client has. Gets set with <see cref="SetPresence(RichPresence)"/> and updated on <see cref="OnPresenceUpdate"/>.
