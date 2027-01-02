@@ -31,6 +31,7 @@ namespace DiscordRPC
 
                 //Reset the large image ID
                 LargeImageID = null;
+                IsLargeImageKeyExternal = false;
             }
         }
         private string _largeImageKey;
@@ -106,6 +107,7 @@ namespace DiscordRPC
 
                 //Reset the small image id
                 SmallImageID = null;
+                IsSmallImageKeyExternal = false;
             }
         }
         private string _smallImageKey;

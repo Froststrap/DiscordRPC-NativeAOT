@@ -19,7 +19,7 @@ namespace DiscordRPC.Registry
         /// <param name="logger"></param>
         public UnixUriScheme(ILogger logger)
         {
-            this.logger = logger;
+            this.logger = logger ?? new NullLogger();
         }
 
         /// <inheritdoc/>

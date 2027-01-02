@@ -483,9 +483,12 @@ namespace DiscordRPC
             //Send the presence and update our local store together, so SynchronizeState can't run in between and discard this command
             lock (_sync)
             {
-                //Only send if we are not skipping
-                bool identical = presence == null ? _requestedPresence == null : presence.Matches(_requestedPresence);
                 var snapshot = presence?.Clone();
+
+                //Only send if we are not skipping
+                bool identical = snapshot == null
+                    ? _requestedPresence == null
+                    : snapshot.Matches(_requestedPresence);
 
                 if (!SkipIdenticalPresence || !identical)
                     connection.EnqueueCommand(new PresenceCommand() { PID = this.ProcessID, Presence = snapshot });
@@ -733,7 +736,10 @@ namespace DiscordRPC
                 ExecutablePath = executable
             };
 
-            return HasRegisteredUriScheme = UriScheme.Register(info, _logger);
+            HasRegisteredUriScheme = UriScheme.Register(info, _logger);
+            SteamID = HasRegisteredUriScheme ? steamAppID : null;
+
+            return HasRegisteredUriScheme;
         }
 
         /// <summary>
