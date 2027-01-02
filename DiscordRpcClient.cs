@@ -485,13 +485,18 @@ namespace DiscordRPC
             {
                 var snapshot = presence?.Clone();
 
-                //Only send if we are not skipping
                 bool identical = snapshot == null
                     ? _requestedPresence == null
                     : snapshot.Matches(_requestedPresence);
 
-                if (!SkipIdenticalPresence || !identical)
-                    connection.EnqueueCommand(new PresenceCommand() { PID = this.ProcessID, Presence = snapshot });
+                if (SkipIdenticalPresence && identical)
+                    return;
+
+                connection.EnqueueCommand(new PresenceCommand
+                {
+                    PID = ProcessID,
+                    Presence = snapshot
+                });
 
                 CurrentPresence = snapshot?.Clone();
                 _requestedPresence = snapshot;
