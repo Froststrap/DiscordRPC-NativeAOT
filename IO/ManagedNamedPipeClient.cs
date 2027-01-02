@@ -64,10 +64,16 @@ namespace DiscordRPC.IO
         /// <inheritdoc/>
         public bool Connect(int pipe)
         {
+            return Connect(pipe, null);
+        }
+
+        internal bool Connect(int pipe, Func<bool> shouldStop)
+        {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             if (pipe >= PipeLocation.MaximumPipeVariations)
-                throw new ArgumentOutOfRangeException(nameof(pipe), "Argument cannot be greater than 9");
+                throw new ArgumentOutOfRangeException(nameof(pipe),
+                    "Argument cannot be greater than 9");
 
             Close();
 
@@ -76,10 +82,19 @@ namespace DiscordRPC.IO
 
             foreach (string location in PipeLocation.GetPipes(start, end))
             {
+                if (_disposed || shouldStop?.Invoke() == true)
+                    return false;
+
                 Stream stream = OperatingSystem.IsWindows() ? ConnectWindows(location) : ConnectUnix(location);
 
                 if (stream == null)
                     continue;
+
+                if (_disposed || shouldStop?.Invoke() == true)
+                {
+                    DisposeStream(stream);
+                    return false;
+                }
 
                 Logger.Info("Connected to '{0}'", location);
                 Start(stream, PipeLocation.GetIndex(location));

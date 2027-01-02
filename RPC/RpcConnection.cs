@@ -304,6 +304,7 @@ namespace DiscordRPC.RPC
 
             //Forever trying to connect unless the abort signal is sent
             //Keep Alive Loop
+            Func<bool> shouldStop = () => aborting || shutdown;
             while (!aborting && !shutdown)
             {
                 bool closeReceived = false;
@@ -321,7 +322,9 @@ namespace DiscordRPC.RPC
 
                     //Connect to a new pipe
                     Logger.Trace("Connecting to the pipe through the {0}", namedPipe.GetType().FullName);
-                    bool connected = namedPipe.Connect(targetPipe);
+                    bool connected = namedPipe is ManagedNamedPipeClient managed
+                        ? managed.Connect(targetPipe, shouldStop)
+                        : namedPipe.Connect(targetPipe);
 
                     if (aborting || shutdown)
                         break;
