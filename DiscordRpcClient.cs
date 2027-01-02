@@ -728,11 +728,7 @@ namespace DiscordRPC
         /// <returns></returns>
         public bool RegisterUriScheme(string steamAppID = null, string executable = null)
         {
-            if (executable == null)
-            {
-                using var process = System.Diagnostics.Process.GetCurrentProcess();
-                executable = process.MainModule.FileName;
-            }
+            executable ??= Environment.ProcessPath;
 
             var info = new SchemeInfo()
             {
