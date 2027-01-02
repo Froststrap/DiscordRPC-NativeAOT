@@ -598,14 +598,25 @@ namespace DiscordRPC.RPC
                     case Command.Unsubscribe:
                     case Command.Subscribe:
 
-                        //Go through the data, looking for the evt property, casting it to a server event
-                        var evt = response.GetObject<EventPayload>().Event.Value;
+                        ServerEvent? evt = response.Event;
+
+                        if (!evt.HasValue &&
+                            response.Data is { ValueKind: JsonValueKind.Object })
+                        {
+                            evt = response.GetObject<EventPayload>()?.Event;
+                        }
+
+                        if (!evt.HasValue)
+                        {
+                            Logger.Warning("Subscription response has no event.");
+                            break;
+                        }
 
                         //Enqueue the appropriate message.
                         if (response.Command == Command.Subscribe)
-                            EnqueueMessage(new SubscribeMessage(evt));
+                            EnqueueMessage(new SubscribeMessage(evt.Value));
                         else
-                            EnqueueMessage(new UnsubscribeMessage(evt));
+                            EnqueueMessage(new UnsubscribeMessage(evt.Value));
 
                         break;
 
